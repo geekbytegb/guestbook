@@ -121,6 +121,11 @@ export default function App() {
       ? (syncStatus?.state ?? "connecting")
       : "off";
 
+  // 퇴장 화면을 열면 다음 확인 주기를 기다리지 않고, 입구 태블릿에서 방금 들어온 기록을 바로 받아 온다.
+  useEffect(() => {
+    if (view === "checkout") void engine?.tick();
+  }, [view, engine]);
+
   /** 기록을 저장한다. 태블릿을 연결했으면 다른 태블릿에도 전해진다. */
   const persist = useCallback(
     (items: Entry[]) => (engine ? engine.save(items) : saveEntries(items)),

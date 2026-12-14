@@ -11,10 +11,6 @@ interface Window {
 }
 
 interface ImportMetaEnv {
-  /** 태블릿 연결용 Firebase 설정. 없으면 연결 기능 없이 동작한다. (.env.example 참고) */
-  readonly VITE_FIREBASE_API_KEY?: string;
-  readonly VITE_FIREBASE_PROJECT_ID?: string;
-  readonly VITE_FIREBASE_APP_ID?: string;
-  /** 개발·검증용 Firestore 에뮬레이터 주소. (예: localhost:8080) */
-  readonly VITE_FIREBASE_EMULATOR_HOST?: string;
+  /** 태블릿 연결에 쓰는 시트(Apps Script 웹 앱)의 주소. 없으면 연결 기능 없이 동작한다. (.env.example 참고) */
+  readonly VITE_SHEET_ENDPOINT?: string;
 }

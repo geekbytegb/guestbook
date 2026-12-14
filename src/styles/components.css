@@ -26,11 +26,8 @@
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--red) 0%, var(--red-deep) 100%);
+  background: var(--red);
   color: #fff;
-  box-shadow:
-    0 12px 32px rgba(229, 48, 62, 0.34),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 .btn-light {
@@ -104,8 +101,8 @@
 
 .topbar-count {
   margin-left: 12px;
-  padding: 3px 13px;
-  border-radius: 999px;
+  padding: 3px 10px;
+  border-radius: 6px;
   background: var(--red-soft);
   color: var(--red-bright);
   font-size: 0.95rem;
@@ -131,9 +128,7 @@
     calc(var(--pad-x) + env(safe-area-inset-right)) 16px
     calc(var(--pad-x) + env(safe-area-inset-left));
   border-bottom: 1px solid var(--line);
-  background: rgba(9, 10, 16, 0.82);
-  -webkit-backdrop-filter: blur(16px);
-  backdrop-filter: blur(16px);
+  background: #0b0c12;
 }
 
 /* ------------------------------------------------------------ 입력 칸 */
@@ -155,8 +150,8 @@
 }
 
 .field-label em {
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px 6px;
+  border-radius: 4px;
   background: var(--red-soft);
   color: var(--red-bright);
   font-size: 0.74rem;
@@ -355,9 +350,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  background: rgba(4, 5, 9, 0.74);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(4, 5, 9, 0.82);
   animation: fade-in 0.18s ease backwards;
 }
 
@@ -495,7 +488,7 @@
   z-index: 35;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: linear-gradient(180deg, #0c0d15 0%, #07080c 100%);
+  background: #0b0c12;
   animation: fade-in 0.18s ease backwards;
 }
 

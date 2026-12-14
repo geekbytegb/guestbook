@@ -8,10 +8,10 @@ import type { LinkState } from "../sync/types.ts";
 import type { Entry, Settings } from "../types.ts";
 
 const LINK_LABEL: Record<Exclude<LinkState, "off">, string> = {
-  connecting: "태블릿 연결 중",
-  online: "태블릿 연결됨",
+  connecting: "시트 연결 중",
+  online: "시트 연결됨",
   offline: "연결 끊김 · 이 태블릿에 저장 중",
-  denied: "연결 등록 필요",
+  denied: "연결 키 확인 필요",
 };
 
 interface Props {

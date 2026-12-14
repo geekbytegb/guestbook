@@ -26,6 +26,29 @@ export default tseslint.config(
     },
   },
   {
+    // 구글 시트에 붙여 넣는 스크립트. 모듈이 아니고, 구글이 제공하는 서비스를 전역으로 쓴다.
+    // 맨 위의 함수들(doPost, onOpen, 메뉴 항목)은 구글이 이름으로 찾아 부른다.
+    files: ["apps-script/*.js"],
+    languageOptions: {
+      sourceType: "script",
+      globals: {
+        ContentService: "readonly",
+        HtmlService: "readonly",
+        LockService: "readonly",
+        PropertiesService: "readonly",
+        SpreadsheetApp: "readonly",
+        Utilities: "readonly",
+        console: "readonly",
+      },
+    },
+    rules: {
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { vars: "local", caughtErrors: "none" },
+      ],
+    },
+  },
+  {
     files: ["tests/**/*.mjs", "vite.config.ts"],
     languageOptions: { globals: globals.node },
   },

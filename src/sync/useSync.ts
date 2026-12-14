@@ -1,24 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { clearSync, syncStore } from "../db.ts";
+import { connectTransport } from "./client.ts";
 import { syncAvailable } from "./config.ts";
 import { SyncEngine } from "./engine.ts";
 import type { EntriesChange, SyncStatus } from "./types.ts";
 
 /**
- * 기기에 남아 있는 연결 상태(SyncRecord)가 어느 방문록의 것인지 적어 둔다.
- * 연결 키 자체가 아니라 거기서 계산한 방문록 ID 를 적는다. (비밀을 여러 곳에 남기지 않는다.)
+ * 기기에 남아 있는 연결 상태(SyncRecord)가 어느 연결의 것인지 적어 둔다.
+ * 연결 키 자체가 아니라 거기서 계산한 이름을 적는다. (비밀을 여러 곳에 남기지 않는다.)
  */
 const MARKER_KEY = "geekbyte-guestbook:sync-book";
 /** 끊긴 구독을 다시 잇고 남은 변경을 보내는 주기. */
 const TICK_MS = 20_000;
-
-/**
- * Firebase 코드는 연결했을 때만 내려받는다.
- * 서버 설정 없이 빌드하면 이 조건이 빌드 때 거짓으로 굳어, Firebase 코드가 배포물에 아예 들어가지 않는다.
- */
-const loadClient = import.meta.env.VITE_FIREBASE_PROJECT_ID
-  ? () => import("./client.ts")
-  : null;
 
 /** 연결을 시작하고 끝내는 일이 겹치지 않게 차례로 한다. */
 let lifecycle: Promise<void> = Promise.resolve();
@@ -64,9 +57,8 @@ export function useSync(
     const wake = () => void current?.tick();
 
     chain(async () => {
-      if (cancelled || !loadClient) return;
-      const { connectTransport } = await loadClient();
-      // 연결 키에서 암호화 열쇠와 서버에서의 자리(방문록 ID)를 계산한다.
+      if (cancelled) return;
+      // 연결 키에서 시트에 보낼 토큰과, 이 연결을 가리키는 이름(비밀 아님)을 계산한다.
       const { bookId, transport } = await connectTransport(code);
       if (cancelled) return;
       if (localStorage.getItem(MARKER_KEY) !== bookId) {

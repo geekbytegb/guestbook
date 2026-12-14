@@ -33,9 +33,9 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 12px;
+  padding: 4px 10px;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: 6px;
   color: var(--muted);
   font-size: 0.82rem;
   white-space: nowrap;
@@ -108,32 +108,22 @@
 
 /* 입장: 가장 눈에 띄는 붉은 버튼 */
 .tile-in {
-  background: linear-gradient(135deg, var(--red) 0%, var(--red-deep) 100%);
+  background: var(--red);
   color: #fff;
-  box-shadow:
-    0 14px 36px rgba(229, 48, 62, 0.36),
-    inset 0 1px 0 rgba(255, 255, 255, 0.22);
 }
 
 /* 퇴장: 밝은 버튼 */
 .tile-out {
   background: #f6f7fb;
   color: #12141d;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
 }
 
 .tile-icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-}
-
-.tile-out .tile-icon {
-  background: rgba(18, 20, 29, 0.08);
+  width: 44px;
+  height: 44px;
 }
 
 .tile-text {
@@ -175,7 +165,6 @@
   margin-right: 8px;
   border-radius: 50%;
   background: var(--ok);
-  box-shadow: 0 0 0 4px rgba(69, 211, 154, 0.18);
 }
 
 @media (max-width: 600px) {
@@ -336,11 +325,8 @@
 
 /* 퇴장 완료는 입장(붉은색)과 구별되게 밝은 색으로 보여 준다. */
 .done-out .done-check {
-  background: linear-gradient(135deg, #ffffff 0%, #cdd3e2 100%);
+  background: #f6f7fb;
   color: #12141d;
-  box-shadow:
-    0 0 0 14px rgba(255, 255, 255, 0.08),
-    0 20px 50px rgba(0, 0, 0, 0.45);
 }
 
 .done-facts {

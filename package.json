@@ -11,18 +11,15 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test \"tests/*.test.mjs\"",
-    "test:rules": "node --test tests/rules/firestore.rules.test.mjs",
-    "test:rules:emulator": "npx firebase-tools@15.30.2 emulators:exec --project demo-guestbook --only firestore \"npm run test:rules\"",
-    "check:compat": "npx es-check@9.4.4 es2020 \"dist/assets/*.js\" --module && npx es-check@9.4.4 es2020 dist/sw.js && npx es-check@9.4.4 es5 dist/compat.js"
+    "check:compat": "npx es-check@9.4.4 es2020 \"dist/assets/*.js\" --module && npx es-check@9.4.4 es2020 dist/sw.js && npx es-check@9.4.4 es5 dist/compat.js",
+    "dev:sheet": "node tests/support/sheet-server.mjs"
   },
   "dependencies": {
-    "firebase": "^13.5.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
-    "@firebase/rules-unit-testing": "^6.0.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",

@@ -1,10 +1,11 @@
-// 연결 키: 태블릿들을 같은 방문록에 묶는 비밀 값이자, 서버에 올리는 기록을 암호화하는 열쇠의 씨앗.
+// 연결 키: 태블릿들을 같은 시트에 묶는 비밀 값.
 // 무작위 256비트 뒤에 오타 확인용 24비트를 붙여 56글자로 적는다. (56글자 × 5비트 = 280비트)
-// 이 값은 태블릿 밖으로 나가지 않는다. 서버에는 여기서 한 방향으로 계산한 방문록 ID 만 보인다. (crypto.ts)
+// 키는 시트의 메뉴(방문록 → 연결 키 만들기)가 만들고, 사람이 태블릿에 옮겨 적는다. (apps-script/Code.js 의 newCode)
+// 태블릿은 이 값 대신 여기서 한 방향으로 계산한 토큰을 시트에 보낸다. (token.ts)
 
-/** 헷갈리는 글자(I, L, O, U)를 뺀 32글자. firestore.rules 의 정규식과 같아야 한다. */
+/** 헷갈리는 글자(I, L, O, U)를 뺀 32글자. apps-script/Code.js 의 ALPHABET 과 같아야 한다. */
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-/** 암호화 열쇠의 씨앗이 되는 비밀의 길이(바이트). */
+/** 키에 담긴 비밀의 길이(바이트). */
 export const SECRET_BYTES = 32;
 const CHECK_BYTES = 3;
 export const CODE_LENGTH = ((SECRET_BYTES + CHECK_BYTES) * 8) / 5;

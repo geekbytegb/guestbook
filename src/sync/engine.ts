@@ -118,9 +118,10 @@ export class SyncEngine {
     return this.idle();
   }
 
-  /** 주기적으로 부른다: 끊긴 구독을 다시 잇고, 남은 변경을 보낸다. */
+  /** 주기적으로 부른다: 끊긴 구독을 다시 잇고, 남은 변경을 보내고, 다른 태블릿의 변경을 확인한다. */
   tick(): Promise<void> {
     this.subscribe();
+    this.transport.refresh?.();
     return this.flush();
   }
 

@@ -8,10 +8,9 @@ dist/
 *.private.md
 .DS_Store
 
-# Firebase 에뮬레이터·배포 도구가 남기는 파일
-*-debug.log
-.firebase/
-.firebaserc
+# Apps Script 를 명령줄(clasp)로 올릴 때 생기는 파일. 시트·스크립트의 ID 와 로그인 정보가 들어 있다.
+.clasp.json
+.clasprc.json
 
 # 방문 기록(개인정보)이 든 내보내기 파일이 실수로 올라가지 않게 한다.
 guestbook-*.csv

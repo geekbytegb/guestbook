@@ -72,7 +72,7 @@ export class TransportError extends Error {
 }
 
 /**
- * 서버와의 통로. (앱에서는 Firebase, 테스트에서는 가짜 서버)
+ * 서버와의 통로. (앱에서는 구글 시트 — sheet.ts, 테스트에서는 가짜 서버)
  * 요청이 거절되면 TransportError 를, 네트워크 문제면 그 밖의 오류를 던진다.
  */
 export interface Transport {
@@ -100,6 +100,8 @@ export interface Transport {
   remove(id: string): Promise<void>;
   /** 손글씨를 내려받는다. 없으면 null. */
   getDrawing(id: string): Promise<string | null>;
+  /** 서버의 최신 목록을 지금 한 번 확인한다. (주기적으로 물어보는 통로에서만 뜻이 있다.) */
+  refresh?(): void;
 }
 
 export type SyncState =

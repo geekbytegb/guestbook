@@ -19,10 +19,10 @@
   --danger: #ff7682;
   --paper: #fbf9f4;
   --ink: #1b2140;
-  --radius-sm: 12px;
-  --radius: 18px;
-  --radius-lg: 26px;
-  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /*
    * 화면 높이의 1%. 높이는 항상 calc(N * var(--vh)) 로 적는다.
@@ -84,18 +84,7 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background:
-    radial-gradient(
-      110% 75% at 85% -10%,
-      rgba(229, 48, 62, 0.26),
-      transparent 58%
-    ),
-    radial-gradient(
-      90% 70% at -10% 110%,
-      rgba(70, 104, 255, 0.13),
-      transparent 60%
-    ),
-    linear-gradient(180deg, #0c0d15 0%, #07080c 100%);
+  background: #0b0c12;
 }
 
 h1,
@@ -184,11 +173,9 @@ img {
 }
 
 .eyebrow {
-  color: var(--red-bright);
-  font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------ 눈 */

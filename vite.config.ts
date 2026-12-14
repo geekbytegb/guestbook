@@ -22,18 +22,39 @@ const SUPPORTED_BROWSERS = [
 ];
 
 /**
+ * 시트 연결 주소(VITE_SHEET_ENDPOINT)로 요청할 때 브라우저가 접속하게 되는 곳.
+ * 주소 모양이 맞지 않으면 연결이 조용히 꺼진 채 배포되지 않도록 빌드를 멈춘다. (src/sync/config.ts 와 같은 모양만 받는다.)
+ */
+function sheetOrigins(endpoint: string): string[] {
+  if (!endpoint) return [];
+  if (
+    /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(endpoint)
+  ) {
+    // Apps Script 는 요청을 받은 뒤 대답이 놓인 googleusercontent 주소로 넘겨 준다.
+    return [
+      "https://script.google.com",
+      "https://script.googleusercontent.com",
+    ];
+  }
+  // 개발용 로컬 서버 (npm run dev:sheet)
+  const local = /^(http:\/\/(?:localhost|127\.0\.0\.1):\d+)\/[\w/-]*$/.exec(
+    endpoint,
+  );
+  if (local) return [local[1]];
+  throw new Error(
+    "VITE_SHEET_ENDPOINT 는 Apps Script 웹 앱 주소(https://script.google.com/macros/s/…/exec)여야 합니다.",
+  );
+}
+
+/**
  * 앱이 접속할 수 있는 곳을 브라우저에 알린다.
- * 태블릿 연결(Firebase)을 켠 빌드에서만 그 서버를 허용하고, 아니면 이 사이트 밖으로는 아무 데도 접속하지 못한다.
+ * 시트 연결을 켠 빌드에서만 그 주소를 허용하고, 아니면 이 사이트 밖으로는 아무 데도 접속하지 못한다.
  */
 function buildCsp(env: Record<string, string>): string {
-  const connect = ["'self'"];
-  if (env.VITE_FIREBASE_PROJECT_ID) {
-    connect.push("https://firestore.googleapis.com");
-  }
-  // 개발·검증용 에뮬레이터
-  if (env.VITE_FIREBASE_EMULATOR_HOST) {
-    connect.push(`http://${env.VITE_FIREBASE_EMULATOR_HOST}`);
-  }
+  const connect = [
+    "'self'",
+    ...sheetOrigins((env.VITE_SHEET_ENDPOINT ?? "").trim()),
+  ];
   return [
     // 아래에 따로 적지 않은 종류의 자원은 이 사이트에서만 불러온다.
     // ('none' 으로 두면 worker-src · manifest-src 를 모르는 오래된 브라우저에서 오프라인 캐시와 앱 설치가 막힌다.)
