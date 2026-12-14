@@ -40,6 +40,9 @@ jobs:
           VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+          # 배포 주소. 메신저에 주소를 붙여 넣었을 때의 미리보기에 쓴다.
+          # 다른 주소(자체 도메인)로 배포하면 Variables 에 SITE_URL 을 넣는다.
+          SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
       # 빌드 결과가 오래된 태블릿이 읽을 수 있는 문법인지 확인한다. (지원 범위: README "지원하는 태블릿")
       - run: npm run check:compat
       - if: github.event_name != 'pull_request'

@@ -40,6 +40,7 @@ import { countUnsaved } from "../privacy.ts";
 import { sanitizeSettings, SETTINGS_LIMITS } from "../settings.ts";
 import type { LinkState, SyncStatus } from "../sync/types.ts";
 import type { Entry, PinRecord, Settings } from "../types.ts";
+import { checkForUpdate } from "../update.ts";
 import AdminRecords from "./AdminRecords.tsx";
 import AdminSync from "./AdminSync.tsx";
 
@@ -349,6 +350,7 @@ function AdminPanel({
   const [subtitle, setSubtitle] = useState(settings.subtitle);
   const fileRef = useRef<HTMLInputElement>(null);
   const install = useInstallPrompt();
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [installs, setInstalls] = useState(0);
   // 기록 수가 바뀌거나 앱을 설치하면 기기 상태(용량·실행 방식)를 다시 읽는다.
   const device = useDeviceStatus(`${entries.length}:${installs}`);
@@ -527,6 +529,28 @@ function AdminPanel({
       fail(
         "이 브라우저는 전체 화면을 지원하지 않습니다. 홈 화면에 추가해 사용해 주세요.",
       );
+    }
+  }
+
+  async function updateNow() {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      const result = await checkForUpdate();
+      if (result === "updated") {
+        // 실제 적용(새로고침)은 첫 화면으로 나갔을 때 한다. (App.tsx 의 useAppUpdate)
+        ok("새 버전을 받았습니다. ‘잠그고 나가기’로 나가면 바로 적용됩니다.");
+      } else if (result === "latest") {
+        ok("이미 최신 버전입니다.");
+      } else {
+        fail(
+          "이 주소에서는 업데이트를 확인할 수 없습니다. 배포된 https 주소로 열어 주세요.",
+        );
+      }
+    } catch {
+      fail("업데이트를 확인하지 못했습니다. 인터넷 연결을 확인해 주세요.");
+    } finally {
+      setCheckingUpdate(false);
     }
   }
 
@@ -773,6 +797,10 @@ function AdminPanel({
                   : formatBytes(device.usage)}
             </dd>
           </div>
+          <div>
+            <dt>앱 버전</dt>
+            <dd>{__APP_VERSION__}</dd>
+          </div>
         </dl>
         <p className="panel-help">
           PIN을 정한 뒤에는 첫 화면에 관리자 버튼이 보이지 않습니다. 첫 화면의
@@ -796,6 +824,15 @@ function AdminPanel({
           >
             <Icon name="maximize" size={22} />
             전체 화면 켜기/끄기
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={() => void updateNow()}
+            disabled={checkingUpdate}
+          >
+            <Icon name="download" size={22} />
+            {checkingUpdate ? "확인하는 중…" : "업데이트 확인"}
           </button>
           <button type="button" className="btn btn-ghost" onClick={onChangePin}>
             <Icon name="lock" size={22} />

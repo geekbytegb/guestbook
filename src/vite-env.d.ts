@@ -1,5 +1,8 @@
 /// <reference types="vite/client" />
 
+/** 빌드할 때 vite.config.ts 가 넣는 값. 예: "2026-12-14 21:07 · f2782f5" (커밋한 시각 · 커밋) */
+declare const __APP_VERSION__: string;
+
 interface Window {
   /** public/compat.js 가 정의한다. 앱 코드가 실행되기 시작했음을 알린다. */
   __guestbookLoaded?: () => void;

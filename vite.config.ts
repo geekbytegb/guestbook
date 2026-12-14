@@ -1,3 +1,4 @@
+import { execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
@@ -128,12 +129,68 @@ function precacheServiceWorker(): Plugin {
   };
 }
 
+/**
+ * 관리자 화면에 보여 줄 앱 버전: "커밋한 시각(한국 시각) · 커밋".
+ * 빌드한 시각이 아니라 커밋한 시각을 쓴다. 같은 커밋을 다시 배포해도 파일이 달라지지 않아야
+ * 태블릿이 "새 버전"으로 여겨 새로고침하지 않는다.
+ */
+function appVersion(): string {
+  try {
+    const git = (args: string) =>
+      execSync(`git ${args}`, { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    const committedAt = new Date(
+      Number(git("show -s --format=%ct HEAD")) * 1000,
+    );
+    const when = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: "Asia/Seoul",
+      dateStyle: "short",
+      timeStyle: "short",
+    }).format(committedAt);
+    return `${when} · ${git("rev-parse --short=7 HEAD")}`;
+  } catch {
+    // git 없이 빌드한 경우 (소스만 내려받았을 때 등)
+    return "버전 정보 없음";
+  }
+}
+
+/**
+ * 배포 주소를 알 때만, 메신저에 주소를 붙여 넣으면 보이는 미리보기 정보를 넣는다.
+ * (미리보기 그림은 주소 전체를 적어야 해서, 주소를 모르는 빌드에는 넣을 수 없다.)
+ */
+function linkPreview(siteUrl: string | undefined): Plugin {
+  const base = siteUrl && /^https:\/\/[^\s"<>]+$/.test(siteUrl) ? siteUrl : "";
+  const root = base.endsWith("/") ? base : `${base}/`;
+  const properties: Record<string, string> = {
+    "og:type": "website",
+    "og:site_name": "Geek Byte",
+    "og:title": "Geek Byte 방문록",
+    "og:description": "행사장 태블릿에서 입장과 퇴장을 남기는 방문록",
+    "og:url": root,
+    "og:image": `${root}icon-512.png`,
+  };
+  return {
+    name: "guestbook-link-preview",
+    apply: "build",
+    transformIndexHtml() {
+      if (!base) return [];
+      return Object.entries(properties).map(([property, content]) => ({
+        tag: "meta",
+        attrs: { property, content },
+        injectTo: "head" as const,
+      }));
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // .env.local 또는 배포 환경 변수의 VITE_ 값. (없으면 태블릿 연결 기능 없이 빌드된다.)
   const env = loadEnv(mode, process.cwd(), "VITE_");
   return {
     // 상대 경로로 빌드해 https://<org>.github.io/<repo>/ 어디에 올려도 동작한다.
     base: "./",
+    define: { __APP_VERSION__: JSON.stringify(appVersion()) },
     build: {
       // 오래된 태블릿에서도 열리도록 문법과 CSS 를 이 브라우저들에 맞춰 내보낸다.
       // (지원 범위를 바꾸면 public/compat.js 와 README 의 "지원하는 태블릿"도 함께 고친다.)
@@ -143,6 +200,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react(),
       contentSecurityPolicy(buildCsp(env)),
+      linkPreview(process.env.SITE_URL),
       precacheServiceWorker(),
     ],
   };
