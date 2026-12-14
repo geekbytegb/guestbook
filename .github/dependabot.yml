@@ -1,0 +1,11 @@
+# 배포 워크플로가 쓰는 액션은 커밋(SHA)으로 고정해 두었다. 새 버전이 나오면 Dependabot 이 한 달에 한 번 PR 로 알려 준다.
+# npm 패키지는 보안 문제가 알려졌을 때만 PR 이 열린다. (저장소 설정의 Dependabot security updates)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

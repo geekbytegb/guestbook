@@ -487,6 +487,18 @@
   justify-content: center;
 }
 
+/* 관리자 화면 안에서 PIN 을 한 번 더 확인받을 때: 관리자 화면을 완전히 가리고 PIN 입력판만 보여 준다. */
+.pin-overlay {
+  position: fixed;
+  inset: 0;
+  /* 대화상자(30)보다 위, 자리 비움 안내(40)보다 아래 */
+  z-index: 35;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: linear-gradient(180deg, #0c0d15 0%, #07080c 100%);
+  animation: fade-in 0.18s ease backwards;
+}
+
 .pin-card {
   display: flex;
   flex-direction: column;

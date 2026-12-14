@@ -6,32 +6,65 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 기본 권한은 읽기뿐이다. 배포 권한은 deploy 작업에만 준다.
 permissions:
   contents: read
 
+# main 의 배포는 올린 순서대로 하나씩 한다. (PR 검사는 따로 돈다.)
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
+# 액션은 버전 이름표(v5) 대신 커밋(SHA)으로 고정한다. 이름표는 나중에 다른 코드를 가리키게 바뀔 수 있다.
+# 새 버전은 Dependabot 이 PR 로 알려 준다. (.github/dependabot.yml)
+
 jobs:
-  build:
+  # 검사. 여기서는 바깥 도구(Firestore 에뮬레이터, 문법 검사기)를 내려받아 실행한다.
+  # 배포할 파일은 이 작업에서 만들지 않는다. (아래 build 작업이 따로 만든다.)
+  test:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: 24
           cache: npm
       # 보안 규칙 테스트가 쓰는 Firestore 에뮬레이터에 Java 21 이 필요하다.
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: 21
-      - run: npm ci
+      # package-lock.json 에 적힌 그대로만 설치하고, 패키지의 설치 스크립트는 실행하지 않는다.
+      - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm run format:check
       - run: npm test
       - run: npm run test:rules:emulator
+      # 태블릿 연결 기능까지 넣어 빌드해, 그 코드도 오래된 태블릿이 읽을 수 있는 문법인지 확인한다.
+      # (지원 범위: README "지원하는 태블릿")
+      - run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: demo-key
+          VITE_FIREBASE_PROJECT_ID: demo-guestbook
+          VITE_FIREBASE_APP_ID: demo-app
+      - run: npm run check:compat
+
+  # 배포할 파일을 만든다. package-lock.json 으로 고정된 패키지만 쓰고, 다른 도구는 내려받지 않는다.
+  build:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm run build
         env:
           # 태블릿 연결(입구·출구)에 쓰는 Firebase 프로젝트. 저장소에는 적지 않고
@@ -43,17 +76,12 @@ jobs:
           # 배포 주소. 메신저에 주소를 붙여 넣었을 때의 미리보기에 쓴다.
           # 다른 주소(자체 도메인)로 배포하면 Variables 에 SITE_URL 을 넣는다.
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}
-      # 빌드 결과가 오래된 태블릿이 읽을 수 있는 문법인지 확인한다. (지원 범위: README "지원하는 태블릿")
-      - run: npm run check:compat
-      - if: github.event_name != 'pull_request'
-        uses: actions/configure-pages@v6
-      - if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v5
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: dist
 
   deploy:
-    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -65,4 +93,4 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

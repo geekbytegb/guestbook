@@ -46,8 +46,19 @@ export function useIdle(
       }
     };
     const reset = () => {
+      // 시간이 이미 다 됐다면 연장하지 않고 끝낸다.
+      // 태블릿이 꺼져(절전) 있는 동안에는 위의 타이머가 멈추므로, 다시 켜서 화면을 건드린 순간이
+      // 타이머보다 먼저 올 수 있다. 그 한 번의 터치로 관리자 화면이 다시 3분 동안 열려 있으면 안 된다.
+      if (Date.now() >= deadline) {
+        tick();
+        return;
+      }
       deadline = Date.now() + ms;
       setSecondsLeft(null);
+    };
+    // 화면이 다시 보이는 순간(절전에서 깨어남, 다른 앱에서 돌아옴)에도 바로 확인한다.
+    const onVisible = () => {
+      if (document.visibilityState === "visible") tick();
     };
 
     const timer = window.setInterval(tick, 250);
@@ -55,11 +66,13 @@ export function useIdle(
     for (const name of ACTIVITY_EVENTS) {
       window.addEventListener(name, reset, options);
     }
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       window.clearInterval(timer);
       for (const name of ACTIVITY_EVENTS) {
         window.removeEventListener(name, reset, options);
       }
+      document.removeEventListener("visibilitychange", onVisible);
       setSecondsLeft(null);
     };
   }, [active, ms, warnMs, onIdle]);

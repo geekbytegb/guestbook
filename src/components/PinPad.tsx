@@ -9,6 +9,8 @@ interface Props {
   disabled?: boolean;
   /** 입력받을 자릿수. (예전 버전에서 정한 PIN 은 4자리다.) */
   length?: number;
+  /** 다른 화면 위에 덧씌워 띄운다. (화면 전체를 차지하는 main 대신 div 로 그린다.) */
+  embedded?: boolean;
   /** PIN 자릿수가 모두 입력되면 호출된다. */
   onSubmit: (pin: string) => void;
   onCancel: () => void;
@@ -22,9 +24,11 @@ export default function PinPad({
   error,
   disabled = false,
   length = PIN_LENGTH,
+  embedded = false,
   onSubmit,
   onCancel,
 }: Props) {
+  const Screen = embedded ? "div" : "main";
   const [digits, setDigits] = useState("");
 
   function press(digit: string) {
@@ -54,7 +58,7 @@ export default function PinPad({
   });
 
   return (
-    <main className="screen pin-screen">
+    <Screen className="screen pin-screen">
       <div className="pin-card">
         <div className="pin-badge" aria-hidden="true">
           <Icon name="lock" size={28} />
@@ -118,6 +122,6 @@ export default function PinPad({
           </button>
         </div>
       </div>
-    </main>
+    </Screen>
   );
 }

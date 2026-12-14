@@ -22,6 +22,8 @@ interface Props {
   status: SyncStatus | null;
   /** 연결 키를 정하거나(연결) 비운다(연결 끊기). */
   onCode: (code: string | null) => void;
+  /** 관리자 PIN 을 한 번 더 확인받은 뒤에 then 을 실행한다. */
+  requirePin: (purpose: string, then: () => void) => void;
   onNotice: (tone: "ok" | "error", text: string) => void;
 }
 
@@ -64,6 +66,7 @@ export default function AdminSync({
   link,
   status,
   onCode,
+  requirePin,
   onNotice,
 }: Props) {
   const [input, setInput] = useState("");
@@ -277,7 +280,14 @@ export default function AdminSync({
         <button
           type="button"
           className="btn btn-ghost"
-          onClick={() => setRevealed((value) => !value)}
+          onClick={() => {
+            if (revealed) setRevealed(false);
+            // 연결 키를 알면 다른 기기에서 기록 전체를 계속 읽고 지울 수 있다. 보여 주기 전에 PIN 을 다시 확인한다.
+            else
+              requirePin("연결 키를 보려면 PIN을 한 번 더 입력해 주세요.", () =>
+                setRevealed(true),
+              );
+          }}
         >
           <Icon name={revealed ? "lock" : "key"} size={22} />
           {revealed ? "키 가리기" : "키 보기"}

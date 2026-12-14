@@ -63,7 +63,10 @@ interface Props {
 export default function Admin(props: Props) {
   const { settings, onSettings, onExit } = props;
   const [unlocked, setUnlocked] = useState(false);
-  const [changingPin, setChangingPin] = useState(false);
+  /** PIN 을 바꾸는 중: verify(지금 PIN 확인) → setup(새 PIN 정하기) */
+  const [changingPin, setChangingPin] = useState<"verify" | "setup" | null>(
+    null,
+  );
 
   if (settings.pin && !unlocked) {
     return (
@@ -74,22 +77,35 @@ export default function Admin(props: Props) {
       />
     );
   }
+  // PIN 을 바꾸려면 지금 PIN 을 한 번 더 넣어야 한다.
+  // (관리자 화면을 열어 둔 채 자리를 비운 사이에 다른 사람이 PIN 을 바꿔 버리지 못하게 한다.)
+  if (settings.pin && changingPin === "verify") {
+    return (
+      <PinGate
+        pin={settings.pin}
+        title="지금 PIN 확인"
+        purpose="PIN을 바꾸려면 지금 쓰는 PIN을 먼저 입력해 주세요."
+        onUnlock={() => setChangingPin("setup")}
+        onCancel={() => setChangingPin(null)}
+      />
+    );
+  }
   // 예전 버전에서 정한 PIN(4자리)은 열고 난 뒤 바로 6자리 PIN 으로 바꾸게 한다.
   const upgrading = settings.pin !== null && isLegacyPin(settings.pin);
-  if (!settings.pin || changingPin || upgrading) {
+  if (!settings.pin || changingPin === "setup" || upgrading) {
     return (
       <PinSetup
         reason={!settings.pin ? "first" : upgrading ? "upgrade" : "change"}
         onDone={(pin) => {
           onSettings({ ...settings, pin });
           setUnlocked(true);
-          setChangingPin(false);
+          setChangingPin(null);
         }}
-        onCancel={changingPin ? () => setChangingPin(false) : onExit}
+        onCancel={changingPin ? () => setChangingPin(null) : onExit}
       />
     );
   }
-  return <AdminPanel {...props} onChangePin={() => setChangingPin(true)} />;
+  return <AdminPanel {...props} onChangePin={() => setChangingPin("verify")} />;
 }
 
 // ------------------------------------------------------------ PIN 설정
@@ -199,10 +215,18 @@ function secondsUntilUnlock(): number {
 
 function PinGate({
   pin,
+  title = "관리자 확인",
+  purpose,
+  embedded = false,
   onUnlock,
   onCancel,
 }: {
   pin: PinRecord;
+  title?: string;
+  /** 왜 PIN 을 묻는지. (관리자 화면 안에서 한 번 더 확인받을 때 보여 준다.) */
+  purpose?: string;
+  /** 관리자 화면 위에 덧씌워 띄운다. */
+  embedded?: boolean;
   onUnlock: () => void;
   onCancel: () => void;
 }) {
@@ -247,11 +271,11 @@ function PinGate({
 
   return (
     <PinPad
-      title="관리자 확인"
+      title={title}
       description={
         checking
           ? "확인하는 중입니다…"
-          : `관리자 PIN ${pinLength(pin)}자리를 입력해 주세요.`
+          : (purpose ?? `관리자 PIN ${pinLength(pin)}자리를 입력해 주세요.`)
       }
       error={
         locked
@@ -260,6 +284,7 @@ function PinGate({
       }
       disabled={locked || checking}
       length={pinLength(pin)}
+      embedded={embedded}
       onSubmit={(value) => void handle(value)}
       onCancel={onCancel}
     />
@@ -351,6 +376,17 @@ function AdminPanel({
   const fileRef = useRef<HTMLInputElement>(null);
   const install = useInstallPrompt();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  /**
+   * PIN 을 한 번 더 확인받는 중인 작업.
+   * 관리자 화면을 열어 둔 채 자리를 비운 사이에 다른 사람이 할 수 있으면 안 되는 일에 쓴다:
+   * 연결 키 보기(다른 기기에서 기록 전체를 계속 읽고 지울 수 있게 된다)와 전체 삭제(모든 태블릿에서 지워진다).
+   */
+  const [reauth, setReauth] = useState<{
+    purpose: string;
+    then: () => void;
+  } | null>(null);
+  const requirePin = (purpose: string, then: () => void) =>
+    setReauth({ purpose, then });
   const [installs, setInstalls] = useState(0);
   // 기록 수가 바뀌거나 앱을 설치하면 기기 상태(용량·실행 방식)를 다시 읽는다.
   const device = useDeviceStatus(`${entries.length}:${installs}`);
@@ -655,6 +691,7 @@ function AdminPanel({
         link={link}
         status={syncStatus}
         onCode={(code) => onSettings({ ...settings, syncCode: code })}
+        requirePin={requirePin}
         onNotice={(tone, text) => setNotice({ tone, text })}
       />
 
@@ -851,7 +888,12 @@ function AdminPanel({
           <button
             type="button"
             className="btn btn-danger"
-            onClick={() => setPending({ kind: "clear" })}
+            onClick={() =>
+              requirePin(
+                "기록을 모두 삭제하려면 PIN을 한 번 더 입력해 주세요.",
+                () => setPending({ kind: "clear" }),
+              )
+            }
             disabled={entries.length === 0}
           >
             <Icon name="trash" size={22} />
@@ -909,6 +951,28 @@ function AdminPanel({
           onConfirm={() => void confirmPending()}
           onCancel={() => setPending(null)}
         />
+      )}
+
+      {reauth && settings.pin && (
+        <div
+          className="pin-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="관리자 PIN 확인"
+        >
+          <PinGate
+            pin={settings.pin}
+            title="PIN 확인"
+            purpose={reauth.purpose}
+            embedded
+            onUnlock={() => {
+              const { then } = reauth;
+              setReauth(null);
+              then();
+            }}
+            onCancel={() => setReauth(null)}
+          />
+        </div>
       )}
     </main>
   );
