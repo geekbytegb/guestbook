@@ -1,0 +1,560 @@
+/* 관리자 화면 */
+
+.admin {
+  padding-bottom: calc(120px + env(safe-area-inset-bottom));
+}
+
+/* 가운데 정렬은 내용 구역에만 적용한다. (알림·대화상자는 화면 전체를 기준으로 놓인다.) */
+.admin > section {
+  width: 100%;
+  max-width: 1080px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.stat span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.stat strong {
+  font-size: 2.1rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.stat-warn {
+  border-color: rgba(246, 185, 74, 0.5);
+  background: rgba(246, 185, 74, 0.08);
+}
+
+.stat-warn strong {
+  color: var(--warn);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.panel-danger {
+  border-color: rgba(255, 118, 130, 0.4);
+}
+
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-help,
+.panel-empty {
+  color: var(--muted);
+  font-size: 0.92rem;
+  word-break: keep-all;
+}
+
+.panel-empty {
+  padding: 28px 0;
+  text-align: center;
+}
+
+.panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.backup-state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: rgba(69, 211, 154, 0.09);
+  color: var(--ok);
+  font-size: 0.95rem;
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.backup-state.warn {
+  background: rgba(246, 185, 74, 0.1);
+  color: var(--warn);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 340px);
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--faint);
+}
+
+.search:focus-within {
+  border-color: var(--red-bright);
+}
+
+.search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  outline: none;
+}
+
+.search input::placeholder {
+  color: #5d6377;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  max-height: 60vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.row-head strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+
+.row-head time {
+  font-variant-numeric: tabular-nums;
+}
+
+.row-message {
+  margin-top: 4px;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.row-drawing {
+  flex: none;
+  width: 112px;
+  border-radius: 8px;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.row .btn-icon {
+  color: var(--danger);
+}
+
+.settings-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .settings-form {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+
+  .settings-form .btn {
+    min-height: 64px;
+  }
+}
+
+.toggles {
+  display: flex;
+  flex-direction: column;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+  padding: 10px 0;
+  font-weight: 700;
+}
+
+.toggle + .toggle {
+  border-top: 1px solid var(--line);
+}
+
+.toggle span {
+  flex: 1;
+  order: -1;
+}
+
+.toggle small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+  word-break: keep-all;
+}
+
+/* 체크박스를 스위치 모양으로 그린다. */
+.toggle input {
+  position: relative;
+  flex: none;
+  width: 60px;
+  height: 34px;
+  margin: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.toggle input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transition: transform 0.2s var(--ease);
+}
+
+.toggle input:checked {
+  background: #27a875;
+}
+
+.toggle input:checked::after {
+  transform: translateX(26px);
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.status > div {
+  display: grid;
+  grid-template-columns: 8.5em minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 0.95rem;
+}
+
+.status > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.status dt {
+  color: var(--muted);
+}
+
+.status dd {
+  word-break: keep-all;
+}
+
+/* ------------------------------------------------------------ 태블릿 연결 */
+
+.sync-join {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sync-join .field {
+  flex: 1 1 320px;
+}
+
+.sync-join .btn {
+  /* 입력 칸과 높이를 맞춘다 (라벨 높이만큼 내린다). */
+  min-height: 64px;
+  margin-top: calc(0.92rem * 1.5 + 8px);
+}
+
+.sync-input {
+  /* 56글자를 두 줄(7묶음씩)로 적는다. */
+  min-height: calc(2 * 1.7em + 30px);
+  padding-block: 14px;
+  resize: none;
+  font-family: ui-monospace, "SF Mono", Consolas, monospace;
+  line-height: 1.7;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.sync-input::placeholder {
+  letter-spacing: 0.04em;
+}
+
+.sync-count {
+  margin-left: 6px;
+  color: var(--faint);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-state {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 0.95rem;
+  font-weight: 700;
+  word-break: keep-all;
+}
+
+.sync-state .icon {
+  margin-top: 2px;
+}
+
+.sync-ok {
+  background: rgba(69, 211, 154, 0.09);
+  color: var(--ok);
+}
+
+.sync-warn {
+  background: rgba(246, 185, 74, 0.1);
+  color: var(--warn);
+}
+
+.sync-busy {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+}
+
+.sync-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 1.4em;
+  color: var(--muted);
+  font-size: 0.92rem;
+  word-break: keep-all;
+}
+
+.sync-steps strong {
+  color: var(--text);
+}
+
+.sync-code {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sync-code > code {
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+/* 연결 키: 다른 태블릿과 한 줄씩 견주어 옮겨 적을 수 있게 두 줄로 보여 준다. */
+.sync-key {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: clamp(0.95rem, 2.5vw, 1.4rem);
+}
+
+/* 방문록 ID: 콘솔에 옮겨 적을 수 있게 골라서 복사할 수 있다. (비밀인 연결 키는 복사할 수 없게 둔다.) */
+.sync-book {
+  font-size: clamp(0.95rem, 2.5vw, 1.4rem);
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* 여덟 글자씩 띄워 보이게만 한다. (글자 사이에 실제 공백은 없어, 복사하면 그대로 붙는다.) */
+.sync-book span {
+  display: inline-block;
+  letter-spacing: 0.06em;
+}
+
+.sync-book span + span {
+  margin-left: 0.55em;
+}
+
+.sync-code small {
+  color: var(--faint);
+  font-size: 0.82rem;
+  word-break: keep-all;
+}
+
+.sync-code small code,
+.sync-steps code {
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+/* ------------------------------------------------------------ 입장·퇴장 상태 */
+
+.stat-live strong {
+  color: var(--ok);
+}
+
+.records-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 전체 / 입장 중 / 퇴장 중 하나를 고르는 버튼 묶음 */
+.segmented {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.segmented button span {
+  color: var(--faint);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.segmented button[aria-checked="true"] {
+  background: #f6f7fb;
+  color: #12141d;
+}
+
+.segmented button[aria-checked="true"] span {
+  color: #5a6072;
+}
+
+.badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-in {
+  background: rgba(69, 211, 154, 0.14);
+  color: var(--ok);
+}
+
+.row-times {
+  margin-top: 2px;
+  color: var(--faint);
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 760px) {
+  .stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+}

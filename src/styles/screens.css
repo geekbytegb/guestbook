@@ -1,0 +1,499 @@
+/* 방문자가 보는 화면: 첫 화면, 작성, 완료, 방명록 */
+
+/* ------------------------------------------------------------ 첫 화면 */
+
+.home {
+  align-items: center;
+  /* 스크롤 없이 한 화면에 맞춘다. 내용이 늘면 로고가 줄어들어 자리를 내준다. */
+  height: calc(100 * var(--vh));
+  text-align: center;
+}
+
+.home-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, calc(1.8 * var(--vh)), 20px);
+  width: 100%;
+  max-width: 980px;
+  min-height: 0;
+}
+
+.home-main > * {
+  flex-shrink: 0;
+}
+
+/* 로고: 길게 누르면 관리자 화면이 열린다. (방문자에게는 그냥 로고로 보인다.) */
+.home-logo {
+  flex: 0 1 clamp(170px, calc(36 * var(--vh)), 400px);
+  min-height: 110px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  cursor: default;
+  transition: transform 0.3s var(--ease);
+}
+
+.home-logo.pressing {
+  transform: scale(0.96);
+}
+
+.home-logo img {
+  display: block;
+  width: auto;
+  max-width: min(84vw, 520px);
+  height: 100%;
+  margin: 0 auto;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 22px 44px rgba(229, 48, 62, 0.3));
+  animation: logo-float 7s ease-in-out infinite;
+}
+
+/* 아주 낮은 화면(가로로 든 휴대폰 등)에서는 억지로 맞추지 않고 스크롤한다. */
+@media (max-height: 560px) {
+  .home {
+    height: auto;
+  }
+
+  .home-logo {
+    flex-basis: 150px;
+  }
+}
+
+@keyframes logo-float {
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.home-title {
+  font-size: clamp(2.2rem, 5.6vw, 4.2rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.home-subtitle {
+  max-width: 32em;
+  color: var(--muted);
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+  word-break: keep-all;
+}
+
+/* 입장 · 퇴장 버튼의 모양은 checkinout.css 에 있다. */
+
+.home-quote-slot {
+  width: 100%;
+  min-height: 5.4rem;
+  margin-top: clamp(4px, var(--vh), 12px);
+}
+
+.home-quote-slot:empty {
+  display: none;
+}
+
+.home-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 14px 24px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  animation: quote-in 0.6s var(--ease) backwards;
+}
+
+.home-quote blockquote {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.home-quote blockquote::before {
+  content: "“";
+}
+
+.home-quote blockquote::after {
+  content: "”";
+}
+
+.home-quote figcaption {
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes quote-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+  width: 100%;
+  min-height: 48px;
+}
+
+.home-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.home-stats li,
+.home-stats-empty {
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.home-stats strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ------------------------------------------------------------ 작성 화면 */
+
+.form-screen {
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.entry-form {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-grid {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+}
+
+.form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.pad-surface {
+  /*
+   * 세로로 세운 태블릿에서 등록 버튼까지 한 화면에 들어오게 한다.
+   * 740px 은 손글씨 영역을 뺀 나머지(입력 칸·도구·버튼·여백)의 높이다.
+   */
+  max-height: max(
+    200px,
+    min(calc(34 * var(--vh)), calc(100 * var(--vh) - 740px))
+  );
+}
+
+/* aspect-ratio 를 모르는 브라우저(Safari 14 · Chrome 87 이하)에서는 화면 높이에 맞춘 높이를 직접 준다. */
+@supports not (aspect-ratio: 1 / 1) {
+  .pad-surface {
+    height: clamp(200px, calc(34 * var(--vh)), 420px);
+  }
+}
+
+/* 세로 화면: 이름과 소속을 한 줄에 나란히 두어 손글씨 자리를 넓힌다. */
+@media (min-width: 700px) and (orientation: portrait) {
+  .form-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .form-fields .field-grow {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 900px) and (orientation: landscape) {
+  /*
+   * 두 칸을 나란히 놓고 남는 높이를 채운다.
+   * 그리드로 늘이면(align-content: stretch) Safari 14 에서 칸이 화면 높이만큼 커져 아래 버튼과 겹치므로,
+   * 가로 방향 flex 로 놓는다. (칸의 높이는 이 줄의 높이에 맞춰 늘어난다.)
+   */
+  .form-grid {
+    display: flex;
+    align-items: stretch;
+    /* 아주 큰 화면에서 손글씨 영역이 세로로 길쭉해지지 않게 한다. 남는 높이는 위아래 여백이 된다. */
+    max-height: 720px;
+  }
+
+  .entry-form {
+    justify-content: center;
+  }
+
+  .form-grid > .form-card {
+    flex: 0.82 1 0;
+    min-width: 0;
+  }
+
+  .form-grid > .form-card-pad {
+    flex-grow: 1.18;
+  }
+
+  .form-fields .field-grow,
+  .form-fields .field-grow .textarea {
+    flex: 1;
+  }
+
+  /* 가로 화면에서는 손글씨 영역이 남는 높이를 모두 차지한다. */
+  .form-card-pad .field,
+  .form-card-pad .pad {
+    flex: 1;
+  }
+
+  .form-card-pad .pad-surface {
+    flex: 1;
+    min-height: 240px;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+}
+
+.form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.form-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--faint);
+  font-size: 0.88rem;
+  word-break: keep-all;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.form-footer .btn {
+  flex: none;
+  min-width: 240px;
+}
+
+@media (max-width: 600px) {
+  .form-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ------------------------------------------------------------ 완료 화면 */
+
+.done {
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.done-check {
+  display: grid;
+  place-items: center;
+  width: 124px;
+  height: 124px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--red) 0%, var(--red-deep) 100%);
+  color: #fff;
+  box-shadow:
+    0 0 0 14px rgba(229, 48, 62, 0.14),
+    0 20px 50px rgba(229, 48, 62, 0.4);
+  animation: check-pop 0.6s var(--ease) backwards;
+}
+
+.done-check .icon {
+  stroke-width: 2.6;
+}
+
+@keyframes check-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+
+  60% {
+    transform: scale(1.08);
+  }
+}
+
+.done-title {
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+}
+
+.done-text {
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-size: 1.3rem;
+}
+
+.done-return {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  color: var(--faint);
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.done-bar {
+  width: 220px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.done-bar span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--red-bright);
+  transform-origin: left;
+  animation: bar-drain var(--duration) linear forwards;
+}
+
+@keyframes bar-drain {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* ------------------------------------------------------------ 방명록 */
+
+.wall-columns {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+}
+
+.wall-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.4);
+}
+
+.card-drawing {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+  background: #fff;
+  pointer-events: none;
+}
+
+.card-message {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding-top: 10px;
+  border-top: 1px dashed rgba(27, 33, 64, 0.18);
+  color: #636880;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+/* 이름만 남긴 카드에는 위쪽 구분선이 필요 없다. */
+.card-meta:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.card-meta strong {
+  color: var(--ink);
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+}
+
+.card-meta time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  color: var(--muted);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.empty img {
+  width: min(40vw, 200px);
+  height: auto;
+  opacity: 0.5;
+}

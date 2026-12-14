@@ -1,0 +1,286 @@
+/* 색·크기 기준값, 초기화, 배경, 화면 공통 틀 */
+
+:root {
+  --bg: #08090e;
+  --surface: rgba(255, 255, 255, 0.045);
+  --surface-solid: #141722;
+  --surface-raised: #1c2030;
+  --line: rgba(255, 255, 255, 0.1);
+  --line-strong: rgba(255, 255, 255, 0.22);
+  --text: #f6f7fb;
+  --muted: #a9afc0;
+  --faint: #7a8094;
+  --red: #dc3140;
+  --red-bright: #ff6a5f;
+  --red-deep: #b3122f;
+  --red-soft: rgba(229, 48, 62, 0.16);
+  --ok: #45d39a;
+  --warn: #f6b94a;
+  --danger: #ff7682;
+  --paper: #fbf9f4;
+  --ink: #1b2140;
+  --radius-sm: 12px;
+  --radius: 18px;
+  --radius-lg: 26px;
+  --shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  /*
+   * 화면 높이의 1%. 높이는 항상 calc(N * var(--vh)) 로 적는다.
+   * 주소창을 뺀 실제 높이(dvh)를 아는 브라우저에서는 아래 @supports 에서 dvh 로 바뀐다.
+   * (Safari 15.3 이하 · Chrome 107 이하는 dvh 를 몰라, 그대로 쓰면 그 줄이 통째로 무시된다.)
+   */
+  --vh: 1vh;
+
+  /* 오프라인에서도 같은 모양이 나오도록 기기에 설치된 글꼴만 쓴다. */
+  font-family:
+    "Pretendard Variable", Pretendard, "Noto Sans KR", "Apple SD Gothic Neo",
+    "Malgun Gothic", system-ui, sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+  color-scheme: dark;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+  scrollbar-width: thin;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --vh: 1dvh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* Safari 15.3 이하에는 overflow-wrap: anywhere 가 없다. 긴 글자가 칸 밖으로 넘치지 않게 대신 끊어 준다. */
+@supports not (overflow-wrap: anywhere) {
+  body {
+    overflow-wrap: break-word;
+  }
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: calc(100 * var(--vh));
+  /* 키오스크: 당겨서 새로고침, 확대, 글자 선택, 길게 눌러 뜨는 메뉴를 막는다. */
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 스크롤해도 움직이지 않는 배경 (iPad 에서 끊기지 않도록 fixed 레이어로 둔다) */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(
+      110% 75% at 85% -10%,
+      rgba(229, 48, 62, 0.26),
+      transparent 58%
+    ),
+    radial-gradient(
+      90% 70% at -10% 110%,
+      rgba(70, 104, 255, 0.13),
+      transparent 60%
+    ),
+    linear-gradient(180deg, #0c0d15 0%, #07080c 100%);
+}
+
+h1,
+h2,
+p,
+figure,
+blockquote,
+dl,
+dd {
+  margin: 0;
+}
+
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.42;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+img {
+  -webkit-user-drag: none;
+}
+
+:focus-visible {
+  outline: 3px solid #ffd3d6;
+  outline-offset: 3px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.icon {
+  flex: none;
+}
+
+/* ------------------------------------------------------------ 화면 틀 */
+
+.screen {
+  --pad-x: 32px;
+  --pad-y: 28px;
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  min-height: calc(100 * var(--vh));
+  padding: calc(var(--pad-y) + env(safe-area-inset-top))
+    calc(var(--pad-x) + env(safe-area-inset-right))
+    calc(var(--pad-y) + env(safe-area-inset-bottom))
+    calc(var(--pad-x) + env(safe-area-inset-left));
+  animation: screen-in 0.36s var(--ease) backwards;
+}
+
+/*
+ * 화면이 바뀔 때는 투명도만 바꾼다. transform 을 쓰면 그 동안 안쪽의 fixed 요소(대화상자·알림)가
+ * 화면이 아니라 이 요소를 기준으로 놓여, 화면에 들어오자마자 연 대화상자가 엉뚱한 곳에 뜨고 스크롤이 튄다.
+ */
+@keyframes screen-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.eyebrow {
+  color: var(--red-bright);
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* ------------------------------------------------------------ 눈 */
+
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flake {
+  position: absolute;
+  top: -14px;
+  left: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  background: #fff;
+  opacity: var(--opacity);
+  animation: snow-fall var(--duration) linear var(--delay) infinite;
+  will-change: transform;
+}
+
+@keyframes snow-fall {
+  to {
+    transform: translate3d(var(--drift), 104vh, 0);
+  }
+}
+
+/* ------------------------------------------------------------ 상태 화면 */
+
+.loading,
+.fatal {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.loading img {
+  width: min(46vw, 260px);
+  height: auto;
+  animation: pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+.fatal img {
+  width: min(40vw, 200px);
+  height: auto;
+}
+
+.fatal h1 {
+  font-size: clamp(1.8rem, 4.5vw, 2.8rem);
+  letter-spacing: -0.03em;
+}
+
+.fatal p {
+  max-width: 30em;
+  color: var(--muted);
+  font-size: 1.1rem;
+  word-break: keep-all;
+}
+
+/* ------------------------------------------------------------ 작은 화면·동작 줄이기 */
+
+@media (max-width: 600px) {
+  :root {
+    font-size: 16px;
+  }
+
+  .screen {
+    --pad-x: 18px;
+    --pad-y: 20px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .snow {
+    display: none;
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "overrides": [
+    {
+      "files": "public/compat.js",
+      "options": { "trailingComma": "es5" }
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "geek-byte-guestbook",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "test:rules": "node --test tests/rules/firestore.rules.test.mjs",
+    "test:rules:emulator": "npx firebase-tools@15.30.2 emulators:exec --project demo-guestbook --only firestore \"npm run test:rules\"",
+    "check:compat": "npx es-check@9.4.4 es2020 \"dist/assets/*.js\" --module && npx es-check@9.4.4 es2020 dist/sw.js && npx es-check@9.4.4 es5 dist/compat.js"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.5.0",
+    "prettier": "^3.9.8",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.47.0",
+    "vite": "^8.3.0"
+  }
+}

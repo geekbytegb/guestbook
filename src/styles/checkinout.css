@@ -1,0 +1,375 @@
+/* 입장·퇴장: 첫 화면의 두 버튼, 퇴장 화면, 퇴장 완료 화면 */
+
+/* ------------------------------------------------------------ 첫 화면 위쪽 줄 */
+
+.home-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+}
+
+.home-clock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.home-top-right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px 18px;
+}
+
+/* 다른 태블릿(입구·출구)과의 연결 상태 */
+.home-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.home-link span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+
+.home-link-online span {
+  background: var(--ok);
+}
+
+.home-link-offline,
+.home-link-denied {
+  border-color: rgba(246, 185, 74, 0.5);
+  color: var(--warn);
+}
+
+.home-link-offline span,
+.home-link-denied span {
+  background: var(--warn);
+}
+
+.checkout-offline {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 18px;
+  border-radius: var(--radius-sm);
+  background: rgba(246, 185, 74, 0.1);
+  color: var(--warn);
+  font-size: 0.92rem;
+  word-break: keep-all;
+}
+
+.checkout-offline .icon {
+  margin-top: 2px;
+}
+
+/* ------------------------------------------------------------ 입장 · 퇴장 버튼 */
+
+.home-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 360px));
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  margin-top: clamp(8px, calc(1.6 * var(--vh)), 20px);
+}
+
+.tile {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-height: 116px;
+  padding: 20px 26px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-lg);
+  text-align: left;
+  transition: transform 0.12s var(--ease);
+}
+
+.tile:active {
+  transform: scale(0.97);
+}
+
+/* 입장: 가장 눈에 띄는 붉은 버튼 */
+.tile-in {
+  background: linear-gradient(135deg, var(--red) 0%, var(--red-deep) 100%);
+  color: #fff;
+  box-shadow:
+    0 14px 36px rgba(229, 48, 62, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* 퇴장: 밝은 버튼 */
+.tile-out {
+  background: #f6f7fb;
+  color: #12141d;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+}
+
+.tile-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.tile-out .tile-icon {
+  background: rgba(18, 20, 29, 0.08);
+}
+
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tile-text strong {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.tile-text small {
+  font-size: 0.92rem;
+  opacity: 0.82;
+  word-break: keep-all;
+}
+
+.home-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.home-links:empty {
+  display: none;
+}
+
+/* "지금 N명 방문 중" 앞의 초록 점 */
+.home-stats li.live::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 0 4px rgba(69, 211, 154, 0.18);
+}
+
+@media (max-width: 600px) {
+  .home-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tile {
+    min-height: 92px;
+  }
+
+  .home-top .eyebrow {
+    display: none;
+  }
+
+  .home-top {
+    justify-content: center;
+  }
+}
+
+/* ------------------------------------------------------------ 퇴장 화면 */
+
+.checkout {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.checkout-form {
+  flex-direction: row;
+  align-items: flex-end;
+}
+
+.checkout-form .field {
+  flex: 1;
+}
+
+.checkout-form .input {
+  min-height: 72px;
+  font-size: 1.5rem;
+}
+
+.checkout-form .btn {
+  flex: none;
+  min-height: 72px;
+}
+
+.checkout-result {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.checkout-hint {
+  padding: 8px 4px;
+  color: var(--muted);
+  text-align: center;
+  word-break: keep-all;
+}
+
+.matches {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.match {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 22px 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow);
+  animation: pop-in 0.26s var(--ease) backwards;
+}
+
+.match-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.match-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  overflow-wrap: anywhere;
+}
+
+.match-name strong {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.match-name span {
+  color: var(--muted);
+}
+
+.match-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.match .btn {
+  flex: none;
+}
+
+.checkout-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 32px 24px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+  text-align: center;
+  animation: pop-in 0.26s var(--ease) backwards;
+}
+
+.checkout-empty h2 {
+  color: var(--text);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.checkout-empty p {
+  max-width: 30em;
+  word-break: keep-all;
+}
+
+.checkout-empty .btn {
+  margin-top: 8px;
+}
+
+@media (max-width: 600px) {
+  .checkout-form,
+  .match {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* ------------------------------------------------------------ 완료 화면 (입장·퇴장) */
+
+.done-text strong {
+  color: var(--text);
+}
+
+/* 퇴장 완료는 입장(붉은색)과 구별되게 밝은 색으로 보여 준다. */
+.done-out .done-check {
+  background: linear-gradient(135deg, #ffffff 0%, #cdd3e2 100%);
+  color: #12141d;
+  box-shadow:
+    0 0 0 14px rgba(255, 255, 255, 0.08),
+    0 20px 50px rgba(0, 0, 0, 0.45);
+}
+
+.done-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.done-facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 132px;
+  padding: 14px 22px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.done-facts dt {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.done-facts dd {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}

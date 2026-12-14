@@ -1,0 +1,18 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+*.local.md
+*.private.md
+.DS_Store
+
+# Firebase 에뮬레이터·배포 도구가 남기는 파일
+*-debug.log
+.firebase/
+.firebaserc
+
+# 방문 기록(개인정보)이 든 내보내기 파일이 실수로 올라가지 않게 한다.
+guestbook-*.csv
+guestbook-backup-*.json
