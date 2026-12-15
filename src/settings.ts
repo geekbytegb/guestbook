@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // 여러 사람이 보는 화면이므로 이름은 기본으로 일부를 가린다.
   maskNames: true,
   showAffiliation: true,
+  sound: true,
   pin: null,
   lastBackupAt: null,
   syncCode: null,
@@ -70,6 +71,7 @@ export function sanitizeSettings(raw: unknown): Settings {
       data.showAffiliation,
       DEFAULT_SETTINGS.showAffiliation,
     ),
+    sound: flag(data.sound, DEFAULT_SETTINGS.sound),
     pin: parsePin(data.pin),
     lastBackupAt: parseTimestamp(data.lastBackupAt),
     syncCode: normalizeCode(data.syncCode),

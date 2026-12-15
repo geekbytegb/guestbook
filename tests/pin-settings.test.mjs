@@ -132,6 +132,7 @@ test("sanitizeSettings 는 올바른 값을 유지한다", async () => {
       showWall: false,
       maskNames: false,
       showAffiliation: false,
+      sound: false,
       pin,
       lastBackupAt: 1_800_000_000_000,
       // 사람이 적은 모양(소문자·줄표)으로 저장돼 있어도 정리해 읽는다.
@@ -143,6 +144,7 @@ test("sanitizeSettings 는 올바른 값을 유지한다", async () => {
       showWall: false,
       maskNames: false,
       showAffiliation: false,
+      sound: false,
       pin,
       lastBackupAt: 1_800_000_000_000,
       syncCode: SYNC_CODE,

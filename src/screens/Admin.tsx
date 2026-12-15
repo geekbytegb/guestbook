@@ -40,6 +40,7 @@ import { countUnsaved } from "../privacy.ts";
 import { sanitizeSettings, SETTINGS_LIMITS } from "../settings.ts";
 import type { LinkState, SyncStatus } from "../sync/types.ts";
 import type { Entry, PinRecord, Settings } from "../types.ts";
+import { playSound } from "../sound.ts";
 import { checkForUpdate } from "../update.ts";
 import AdminRecords from "./AdminRecords.tsx";
 import AdminSync from "./AdminSync.tsx";
@@ -260,6 +261,7 @@ function PinGate({
       onUnlock();
       return;
     }
+    playSound("error");
     setGuard(afterFailure(guard, Date.now()));
     setSecondsLeft(secondsUntilUnlock());
     setError(
@@ -781,6 +783,29 @@ function AdminPanel({
               방명록 화면 공개
               <small>
                 끄면 다른 사람이 남긴 글을 방문자가 전혀 볼 수 없습니다.
+              </small>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>소리</h2>
+        <div className="toggles">
+          <label className="toggle">
+            <input
+              type="checkbox"
+              checked={settings.sound}
+              onChange={(event) =>
+                onSettings({ ...settings, sound: event.target.checked })
+              }
+            />
+            <span>
+              누르는 소리
+              <small>
+                버튼을 누를 때와 입장·퇴장을 마쳤을 때 소리가 납니다. 크기는
+                태블릿의 음량을 따르고, iPad는 무음 스위치가 켜져 있으면 나지
+                않습니다.
               </small>
             </span>
           </label>

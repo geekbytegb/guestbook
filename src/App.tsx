@@ -14,6 +14,7 @@ import EntryForm from "./screens/EntryForm.tsx";
 import Home from "./screens/Home.tsx";
 import Wall from "./screens/Wall.tsx";
 import { loadSettings, saveSettings } from "./settings.ts";
+import { installPressSounds, playSound, setSoundEnabled } from "./sound.ts";
 import type { Entry, EntryDraft, Settings } from "./types.ts";
 
 type View = "home" | "form" | "checkout" | "done" | "wall" | "admin";
@@ -82,6 +83,11 @@ export default function App() {
   const goCheckOut = useCallback(() => setView("checkout"), []);
 
   useWakeLock();
+  // 버튼을 누를 때 소리를 낸다. (관리자 화면에서 끌 수 있다.)
+  useEffect(() => installPressSounds(), []);
+  useEffect(() => {
+    setSoundEnabled(settings.sound);
+  }, [settings.sound]);
   // 새 버전은 방문자가 쓰는 중이 아닐 때(첫 화면)만 적용한다.
   useAppUpdate(view === "home");
 
@@ -146,6 +152,7 @@ export default function App() {
       setEntries((current) => [entry, ...(current ?? [])]);
       setFinished({ kind: "in", entry });
       setView("done");
+      playSound("in");
     },
     [persist],
   );
@@ -175,6 +182,7 @@ export default function App() {
       if (!entry) throw new Error("입장 기록을 찾지 못했습니다.");
       setFinished({ kind: "out", entry });
       setView("done");
+      playSound("out");
     },
     [setCheckout],
   );

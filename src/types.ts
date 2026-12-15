@@ -39,6 +39,8 @@ export interface Settings {
   maskNames: boolean;
   /** 방문자에게 보이는 화면에 소속을 표시한다. */
   showAffiliation: boolean;
+  /** 버튼을 누를 때와 입장·퇴장을 마쳤을 때 소리를 낸다. */
+  sound: boolean;
   /** 관리자 PIN. 아직 설정하지 않았으면 null. */
   pin: PinRecord | null;
   /** 마지막으로 백업 파일(JSON)을 내보낸 시각 (epoch ms). 없으면 null. */
