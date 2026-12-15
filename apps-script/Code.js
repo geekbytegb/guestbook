@@ -18,6 +18,12 @@ const PROTOCOL = 1;
 const TABLE = "방문록";
 const DRAWINGS = "손글씨";
 const KEY_PROPERTY = "GUESTBOOK_KEY_HASH";
+/**
+ * 마지막으로 확인한 표의 판 번호를 이 시간(초) 동안 기억해 두고, 그동안은 표를 다시 열지 않고 답한다.
+ * 태블릿이 보낸 변경은 바로 반영되고, 사람이 시트에서 직접 고친 것은 길게는 이 시간만큼 늦게 전해진다.
+ */
+const REV_CACHE = "GUESTBOOK_REV";
+const REV_SECONDS = 20;
 
 /** 사람이 보는 열(1–9)과, 태블릿이 읽는 열(10–11). 태블릿은 "원본" 열만 믿는다. */
 const HEADERS = [
@@ -88,18 +94,42 @@ function handle(text) {
   // 토큰이 맞지 않으면 시트를 열어 보지도, 차례를 기다리지도 않는다.
   if (!isAllowed(request.token)) return fail("denied");
 
+  // 요청의 대부분은 보낼 것 없이 "바뀐 것 있나요?" 하고 묻는 것이다. 태블릿이 가진 판이
+  // 조금 전에 확인한 판과 같으면 표를 열지 않고 바로 답한다. (표를 여는 데만 1초쯤 걸리고, 차례도 기다려야 한다.)
+  const cache = CacheService.getScriptCache();
+  const known = isIdlePoll(request) ? cache.get(REV_CACHE) : null;
+  if (known && known === request.have) {
+    return { ok: true, rev: known, results: [] };
+  }
+
   // 태블릿 여러 대가 동시에 보내도 한 번에 하나씩만 표를 읽고 쓴다.
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(20000)) return fail("busy");
   try {
-    return sync(request);
+    const answer = sync(request);
+    if (answer.ok) cache.put(REV_CACHE, answer.rev, REV_SECONDS);
+    return answer;
   } catch (error) {
     console.error(error);
+    // 쓰다 만 표가 "그대로"라고 답하지 않게, 기억해 둔 판을 버린다.
+    cache.remove(REV_CACHE);
     return fail("error");
   } finally {
     SpreadsheetApp.flush();
     lock.releaseLock();
   }
+}
+
+/** 보낼 변경도 받을 손글씨도 없이, 가진 판이 그대로인지만 묻는 요청인지. */
+function isIdlePoll(request) {
+  const empty = function (list) {
+    return list === undefined || (Array.isArray(list) && list.length === 0);
+  };
+  return (
+    typeof request.have === "string" &&
+    empty(request.ops) &&
+    empty(request.want)
+  );
 }
 
 function isAllowed(token) {
@@ -493,6 +523,7 @@ function prepareSheets(book) {
     // 여겨 자기 기록을 지운다. 그러지 못하게 예전 연결 키를 버린다. 새 키로 연결한 태블릿은
     // 가진 기록을 지우지 않고 새 표에 다시 올린다.
     PropertiesService.getScriptProperties().deleteProperty(KEY_PROPERTY);
+    CacheService.getScriptCache().remove(REV_CACHE);
   }
   ensureRows(table, 2);
   const columns = table.getMaxColumns();
@@ -596,6 +627,7 @@ function rebuildTable() {
     const table = book.getSheetByName(TABLE);
     const items = readTable(table);
     writeTable(table, items);
+    CacheService.getScriptCache().remove(REV_CACHE);
     count = items.size;
     SpreadsheetApp.flush();
   } finally {

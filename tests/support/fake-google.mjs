@@ -239,6 +239,10 @@ export class FakeBook {
  */
 export function loadScript(book = new FakeBook()) {
   const properties = new Map();
+  /** 스크립트가 잠깐 기억해 두는 값. 실제로는 시간이 지나면 사라진다. 테스트에서는 clear() 로 시간이 지난 것을 흉내 낸다. */
+  const cache = new Map();
+  /** 스크립트가 시트를 연 횟수. */
+  const stats = { opens: 0 };
   const ui = {
     /** 확인 창에서 누를 버튼. 비어 있으면 "확인". */
     answers: [],
@@ -278,7 +282,10 @@ export function loadScript(book = new FakeBook()) {
   const context = vm.createContext({
     console: { error() {}, log() {} },
     SpreadsheetApp: {
-      getActiveSpreadsheet: () => book,
+      getActiveSpreadsheet() {
+        stats.opens += 1;
+        return book;
+      },
       getUi: () => ui,
       flush() {},
       ProtectionType: { SHEET: "SHEET" },
@@ -291,6 +298,13 @@ export function loadScript(book = new FakeBook()) {
       }),
     },
     LockService: { getScriptLock: () => lock },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (key) => cache.get(key) ?? null,
+        put: (key, value) => void cache.set(key, String(value)),
+        remove: (key) => void cache.delete(key),
+      }),
+    },
     ContentService: {
       MimeType: { JSON: "JSON" },
       createTextOutput(text) {
@@ -337,6 +351,8 @@ export function loadScript(book = new FakeBook()) {
     ui,
     lock,
     properties,
+    cache,
+    stats,
     post,
     call: (request) => post(JSON.stringify(request)),
     issueKey() {

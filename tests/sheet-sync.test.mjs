@@ -278,6 +278,8 @@ test("표 시트가 통째로 없어져도 태블릿은 기록을 지우지 않�
   await until(() => site.names().length === 1, "표에 올라감");
 
   site.sheet.book.removeSheet("방문록");
+  // (스크립트는 표를 확인한 결과를 20초 동안 기억한다. 그 시간이 지난 것으로 친다.)
+  site.sheet.cache.clear();
   await until(() => gate.status.state === "denied", "연결 확인 필요");
   assert.deepEqual(gate.ids(), [kim.id]);
 
@@ -306,6 +308,8 @@ test("시트에서 행을 손으로 지우면 태블릿에서도 지워진다", 
   await until(() => exit.ids().length === 2, "출구에 도착");
 
   site.table.getRange(2, 1, 1, 11).clearContent();
+  // (실제로는 길게는 20초 뒤에 알아챈다. 그 시간이 지난 것으로 친다.)
+  site.sheet.cache.clear();
   await until(
     () => gate.ids().length === 1 && exit.ids().length === 1,
     "두 태블릿에서 지워짐",

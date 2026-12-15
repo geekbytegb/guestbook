@@ -420,11 +420,22 @@ test("표가 그대로면 목록을 다시 보내지 않고, 시트에서 손으
       drawing: null,
     },
   ]);
+  // 방금 확인한 판을 가진 태블릿에는 표를 열지 않고, 차례도 기다리지 않고 답한다.
+  const opens = sheet.stats.opens;
+  sheet.lock.held = true;
   const same = sheet.send([], { have: first.rev });
+  sheet.lock.held = false;
   assert.deepEqual(same, { ok: true, rev: first.rev, results: [] });
+  assert.equal(sheet.stats.opens, opens);
+  // 다른 판을 가진 태블릿에는 표를 열어 목록을 보낸다.
+  assert.equal(sheet.send([], { have: "old" }).entries.length, 2);
+  assert.equal(sheet.stats.opens, opens + 1);
 
-  // 사람이 시트에서 첫 행을 지웠다.
+  // 사람이 시트에서 첫 행을 지웠다. 기억해 둔 시간(20초)이 지나기 전에는 그대로라고 답하고,
   sheet.table.getRange(2, 1, 1, 11).clearContent();
+  assert.equal(sheet.send([], { have: first.rev }).entries, undefined);
+  // 지나면 표를 다시 읽어 알아챈다.
+  sheet.cache.clear();
   const after = sheet.send([], { have: first.rev });
   assert.notEqual(after.rev, first.rev);
   assert.deepEqual(
@@ -434,6 +445,7 @@ test("표가 그대로면 목록을 다시 보내지 않고, 시트에서 손으
 
   // 보이는 칸만 고친 것은 태블릿에 전해지지 않고, 다음 변경 때 원본대로 되돌아간다.
   sheet.table.type(3, 2, "'누군가 고친 이름");
+  sheet.cache.clear();
   assert.equal(sheet.send([], { have: after.rev }).entries, undefined);
   sheet.send([
     {

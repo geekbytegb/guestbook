@@ -32,6 +32,7 @@ export default tseslint.config(
     languageOptions: {
       sourceType: "script",
       globals: {
+        CacheService: "readonly",
         ContentService: "readonly",
         HtmlService: "readonly",
         LockService: "readonly",
