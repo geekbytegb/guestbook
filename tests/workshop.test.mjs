@@ -63,6 +63,39 @@ test("관리자와 키오스크 권한 분리, 세션 복원 및 비밀번호 �
   sheet.properties.set("KIOSK_PASSWORD", "rotated");
   assert.equal(kiosk().error, "expired");
 });
+test("키오스크 잠금은 기존 비밀번호를 다시 확인하고 해당 세션만 종료한다", () => {
+  const { sheet, admin, kiosk, api } = setup();
+  const second = api("kiosk");
+  const password = sheet.properties.get("KIOSK_PASSWORD");
+  assert.equal(kiosk("logout").error, "denied");
+  assert.equal(kiosk("lock").error, "password");
+  assert.equal(
+    kiosk("lock", { password: sheet.properties.get("ADMIN_PASSWORD") }).error,
+    "password",
+  );
+  assert.equal(kiosk("lock", { password: "wrong" }).error, "password");
+  assert.ok(kiosk().ok);
+  assert.equal(admin("lock", { password }).error, "denied");
+  assert.deepEqual(kiosk("lock", { password }), { ok: true });
+  assert.equal(kiosk().error, "expired");
+  assert.equal(kiosk("lock", { password }).error, "expired");
+  assert.ok(second().ok);
+  assert.ok(admin().ok);
+  assert.ok(api("kiosk")().ok);
+});
+test("숫자 비밀번호의 앞자리 0을 보존하며 잠금에도 로그인 시도 제한을 적용한다", () => {
+  const { sheet, api } = setup();
+  const password = "001234";
+  sheet.properties.set("KIOSK_PASSWORD", password);
+  const kiosk = api("kiosk");
+  assert.equal(kiosk("lock", { password: "1234" }).error, "password");
+  for (let i = 1; i < 8; i++)
+    assert.equal(kiosk("lock", { password: "9999" }).error, "password");
+  assert.equal(kiosk("lock", { password }).error, "limited");
+  assert.ok(kiosk().ok);
+  sheet.cache.delete("KIOSK_SESSIONS_attempts");
+  assert.ok(kiosk("lock", { password }).ok);
+});
 test("한국 시각 입퇴장 앞뒤 10분, 날짜 경계와 관리자 시간 설정", () => {
   const { sheet, admin, kiosk } = setup();
   const schedule = kiosk().schedule;

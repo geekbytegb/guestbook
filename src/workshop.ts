@@ -130,6 +130,7 @@ export async function request(
       (data.ok &&
         ![
           "logout",
+          "lock",
           "signature",
           "prepare",
           "reasonStatus",

@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import ConfirmDialog from "./components/ConfirmDialog.tsx";
+import AccessField from "./components/AccessField.tsx";
 import { ReasonGate, type Choice } from "./Reason.tsx";
 import Icon from "./components/Icon.tsx";
 import Snowfall from "./components/Snowfall.tsx";
@@ -103,12 +104,19 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const [history, setHistory] = useState(false);
   const [image, setImage] = useState("");
   const [password, setPassword] = useState("");
+  const [locking, setLocking] = useState(false);
+  const cancelLock = useCallback(() => {
+    setLocking(false);
+    setPassword("");
+    setMessage("");
+  }, []);
   const version = useRef(0);
   const sending = useRef(false);
   const polling = useRef(false);
   const changes = useRef<BroadcastChannel | null>(null);
   const current = view?.people.find((p) => p.id === person);
   const home = useCallback(() => {
+    cancelLock();
     setPerson("");
     setReturnFor("");
     setMealNotice(undefined);
@@ -121,30 +129,29 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setRecord(undefined);
     setCancelled(false);
     setRetry(false);
-    setMessage("");
     setImage("");
     setHistory(false);
     window.scrollTo(0, 0);
-  }, []);
+  }, [cancelLock]);
   const exit = useCallback(() => {
     ++version.current;
-    if (token) void request(role, token, "logout");
+    if (admin && token) void request(role, token, "logout");
     if (!admin) remember("");
     setToken("");
     setView(undefined);
-    setPassword("");
     home();
     if (admin) switchMode();
   }, [role, token, admin, home, switchMode]);
   useIdle(admin && !busy, 180000, exit);
+  useIdle(locking && !busy, 30000, cancelLock);
   useIdle(
-    !admin && !busy && !!(person || query || filter !== "전체"),
+    !admin && !locking && !busy && !!(person || query || filter !== "전체"),
     signing && ["enter", "exit", "leave"].includes(signing.action)
       ? 215000
       : 90000,
     home,
   );
-  useAppUpdate(!admin && !person && !busy && !query && !password);
+  useAppUpdate(!admin && !locking && !person && !busy && !query && !password);
   // 다른 키오스크에서 외출 또는 복귀한 경우에도 현재 안내를 최신 상태로 맞춘다.
   useEffect(() => {
     if (!busy && signing?.action === "exit" && current?.status === "외출 중") {
@@ -221,7 +228,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       setMessage(errors[res.error || ""] || errors.error);
   }, [token, role, accept]);
   useEffect(() => {
-    if (!token) return;
+    if (!token || locking) return;
     void refresh();
     const timer = setInterval(refresh, admin ? 10000 : 2000);
     // 같은 브라우저의 다른 탭에는 갱신 신호만 보낸다. 데이터는 서버에서 다시 확인한다.
@@ -238,7 +245,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [refresh, token, admin]);
+  }, [refresh, token, admin, locking]);
 
   async function send(op: string, body: object) {
     if (sending.current) return;
@@ -254,6 +261,8 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setClearing(undefined);
     accept(res);
     if (!res.ok) {
+      if (op === "login" || op === "lock") setPassword("");
+      if (res.error === "expired") return;
       if (res.error === "returnFirst" && current && op === "sign") {
         setSigning(undefined);
         setRetry(false);
@@ -287,6 +296,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         setMealNotice(signing.action);
       else setMessage(errors[res.error || ""] || errors.error);
       playSound("error");
+      return;
+    }
+    if (op === "lock") {
+      exit();
       return;
     }
     if (op === "login" && res.token) {
@@ -342,7 +355,12 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     home();
     switchMode();
   };
-  if (!view)
+  const askLock = () => {
+    setPassword("");
+    setMessage("");
+    setLocking(true);
+  };
+  if (!view || locking)
     return (
       <main className="ws-gate">
         <Snowfall />
@@ -352,8 +370,14 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
             <p className="ws-kicker">
               GEEK BYTE &nbsp; / &nbsp; WINTER WORKSHOP
             </p>
-            <h1>{admin ? "관리자 로그인" : "겨울 워크숍 출석부"}</h1>
-            {token ? (
+            <h1>
+              {locking
+                ? "키오스크 잠금"
+                : admin
+                  ? "관리자 로그인"
+                  : "겨울 워크숍 출석부"}
+            </h1>
+            {token && !locking ? (
               <>
                 <p>
                   {offline ? errors.network : "출석부를 불러오고 있습니다…"}
@@ -362,8 +386,8 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                 <button className={light} onClick={refresh}>
                   다시 연결
                 </button>
-                <button className={ghost} onClick={exit}>
-                  로그아웃
+                <button className={ghost} onClick={admin ? exit : askLock}>
+                  {admin ? "로그아웃" : "키오스크 잠금"}
                 </button>
               </>
             ) : (
@@ -371,44 +395,49 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    void send("login", { password });
+                    if (password && !busy)
+                      void send(locking ? "lock" : "login", { password });
+                  }}
+                  onKeyDown={(e) => {
+                    if (locking && !busy && e.key === "Escape") cancelLock();
                   }}
                 >
-                  <label htmlFor="access">
-                    {admin ? "관리자" : "키오스크"} 비밀번호
-                  </label>
-                  <div className="ws-field">
-                    <Icon name="lock" size={21} />
-                    <input
-                      id="access"
-                      type="password"
-                      autoComplete="off"
-                      placeholder="비밀번호를 입력하세요"
-                      value={password}
-                      maxLength={256}
-                      onChange={(e) => {
-                        setPassword(e.target.value);
-                        setMessage("");
-                      }}
-                    />
-                  </div>
+                  <AccessField
+                    key={locking ? "lock" : "login"}
+                    admin={admin}
+                    busy={busy}
+                    value={password}
+                    onChange={(value) => {
+                      setPassword(value);
+                      setMessage("");
+                    }}
+                  />
                   {notice}
                   <button className={red} disabled={busy || !password}>
                     {busy
                       ? "확인 중…"
-                      : admin
-                        ? "관리자 페이지 열기"
-                        : "키오스크 시작"}{" "}
-                    <Icon name="login" size={21} />
+                      : locking
+                        ? "잠금 확인"
+                        : admin
+                          ? "관리자 페이지 열기"
+                          : "키오스크 시작"}{" "}
+                    <Icon name={locking ? "lock" : "login"} size={21} />
                   </button>
                 </form>
                 <button
                   className="ws-simple"
-                  onClick={changeMode}
+                  onClick={locking ? cancelLock : changeMode}
                   disabled={busy}
                 >
-                  <Icon name={admin ? "arrow-left" : "shield"} size={18} />
-                  {admin ? "키오스크로 돌아가기" : "관리자 로그인"}
+                  <Icon
+                    name={admin || locking ? "arrow-left" : "shield"}
+                    size={18}
+                  />
+                  {locking
+                    ? "잠금 취소"
+                    : admin
+                      ? "키오스크로 돌아가기"
+                      : "관리자 로그인"}
                 </button>
               </>
             )}
@@ -467,7 +496,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
               <Icon name="shield" size={17} />
               관리자
             </button>
-            <button aria-label="키오스크 잠금" className={ghost} onClick={exit}>
+            <button
+              aria-label="키오스크 잠금"
+              className={ghost}
+              onClick={askLock}
+            >
               <Icon name="lock" size={17} />
             </button>
           </>

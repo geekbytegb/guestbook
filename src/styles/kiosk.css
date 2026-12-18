@@ -2,6 +2,44 @@
   position: relative;
   isolation: isolate;
 }
+@media (max-height: 790px) {
+  .ws-gate {
+    padding-block: 10px;
+  }
+  .ws-login {
+    gap: 11px;
+    padding: 18px 24px;
+  }
+  .ws-login h1 {
+    font-size: 28px;
+    margin-top: -5px;
+  }
+  .access-keys {
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .ws-login form > .btn {
+    margin-top: 12px;
+    min-height: 52px;
+  }
+  .ws-login .ws-alert {
+    padding: 8px 12px;
+    margin-top: 8px;
+  }
+}
+@media (max-width: 740px) and (max-height: 940px) {
+  .ws-gate .ws-lock {
+    gap: 12px;
+  }
+  .ws-gate .ws-lock > img {
+    width: min(118px, 14vh);
+  }
+}
+@media (max-width: 740px) and (max-height: 715px) {
+  .ws-lock > img {
+    display: none;
+  }
+}
 /* 같은 원점에서 그린 풍경 중 안내판 안쪽만 원래 선명도로 보인다. */
 .winter-viewport {
   position: absolute;
@@ -1028,7 +1066,7 @@
   .ws-login h1 {
     font-size: 25px;
   }
-  .ws-login form button {
+  .ws-login form > .btn {
     margin-top: 10px;
     min-height: 50px;
   }

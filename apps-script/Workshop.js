@@ -151,7 +151,17 @@ function authorize(req, admin) {
     (s) => s.until > Date.now(),
   );
   const fingerprint = (token) => digest(JSON.stringify([key, password, token]));
-  if (req.op === "login") {
+  let id;
+  if (req.op !== "login") {
+    if (typeof req.token !== "string" || !/^[a-f0-9]{64}$/.test(req.token))
+      return fail("expired");
+    id = fingerprint(req.token);
+    if (!sessions.some((s) => s.id === id)) return fail("expired");
+    if (req.op !== "logout" && req.op !== "lock") return { ok: true };
+    if (req.op !== (admin ? "logout" : "lock")) return fail("denied");
+  }
+  // 키오스크 잠금도 로그인과 같은 비밀번호 및 시도 횟수 제한을 적용한다.
+  if (req.op === "login" || req.op === "lock") {
     const attempts = key + "_attempts";
     const n = Number(cache.get(attempts) || 0);
     if (n >= 8) return fail("limited");
@@ -164,6 +174,8 @@ function authorize(req, admin) {
       return fail("password");
     }
     cache.remove(attempts);
+  }
+  if (req.op === "login") {
     const token = digest(Utilities.getUuid() + Utilities.getUuid());
     sessions.push({
       id: fingerprint(token),
@@ -172,12 +184,7 @@ function authorize(req, admin) {
     p.setProperty(key, JSON.stringify(sessions.slice(-32)));
     return { ok: true, token };
   }
-  if (typeof req.token !== "string" || !/^[a-f0-9]{64}$/.test(req.token))
-    return fail("expired");
-  const id = fingerprint(req.token);
-  if (!sessions.some((s) => s.id === id)) return fail("expired");
-  if (req.op === "logout")
-    p.setProperty(key, JSON.stringify(sessions.filter((s) => s.id !== id)));
+  p.setProperty(key, JSON.stringify(sessions.filter((s) => s.id !== id)));
   return { ok: true };
 }
 
@@ -285,7 +292,7 @@ function handle(req) {
     if (["reason", "checkReason"].includes(req.op)) return phone(req);
     if (!["kiosk", "admin"].includes(req.role)) return fail("invalid");
     const auth = authorize(req, admin);
-    if (!auth.ok || req.op === "logout") return auth;
+    if (!auth.ok || req.op === "logout" || req.op === "lock") return auth;
     if (!admin && ["reasonStatus", "cancelReason"].includes(req.op))
       return prepare(req);
     if (

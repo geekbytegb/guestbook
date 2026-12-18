@@ -114,7 +114,56 @@
 .ws-field input::placeholder {
   color: #8896ae;
 }
-.ws-login form button,
+.access-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.access-label label {
+  margin: 0;
+}
+.access-label button {
+  background: none;
+  border: 0;
+  min-height: 44px;
+  color: #aecbff;
+  font-size: 15px;
+  font-weight: 700;
+}
+.access-field input:read-only {
+  letter-spacing: 0.18em;
+  font-size: 22px;
+}
+.access-field input::placeholder {
+  letter-spacing: normal;
+  font-size: 16px;
+}
+.access-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 14px;
+}
+.access-keys .pin-key {
+  width: 100%;
+  height: clamp(46px, 7.8vh, 64px);
+  background: #263551;
+  border: 1px solid #3c4c6a;
+  border-radius: 14px;
+  color: #f4f7ff;
+  font-size: 25px;
+  touch-action: manipulation;
+}
+.access-keys .pin-key-text {
+  font-size: 14px;
+  background: #19253b;
+  color: #bfd2f6;
+}
+.access-keys button:disabled {
+  opacity: 0.55;
+}
+.ws-login form > .btn,
 .ws-sign > .btn {
   width: 100%;
   margin-top: 18px;
