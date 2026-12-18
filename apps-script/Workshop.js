@@ -29,6 +29,8 @@ const CHUNK = 44000,
   PARTS = 16;
 const TEST_END = Date.parse("2026-12-20T09:00:00+09:00");
 const DEFAULT_HOURS = { start: "11:00", end: "20:00" };
+const MEDIA_NOTICE =
+  "워크숍 현장에서 사진과 영상을 촬영합니다. 행사 기록과 홍보를 위해 Geek Byte와 숏버스 스테이션의 공식 SNS 등 공개 채널에 얼굴이나 목소리가 담긴 사진·영상이 게시될 수 있습니다.\n\n동의하지 않으면 키오스크 입장이 잠시 보류됩니다. 입장 방법이나 동의 철회는 현장 운영진에게 문의해 주세요.";
 const props = () => PropertiesService.getScriptProperties();
 const fail = (error) => ({ ok: false, error });
 
@@ -290,7 +292,7 @@ function handle(req) {
     )
       return fail("denied");
     const cache = CacheService.getScriptCache(),
-      key = "kiosk-v4-" + (Date.now() < TEST_END);
+      key = "kiosk-v5-" + (Date.now() < TEST_END);
     if (req.op === "read" && !admin) {
       const cached = cache.get(key);
       if (cached) return JSON.parse(cached);
@@ -355,10 +357,16 @@ function cacheKiosk(cache, key, data) {
 function snapshot(data, admin) {
   const { people, open, phases, events, schedule, log } = data;
   const view = { people, open, phases, schedule, testing: data.testing };
-  if (!admin) return view;
+  if (!admin) return { ...view, mediaNotice: MEDIA_NOTICE };
   if (events.length) {
-    const reasons = log.getRange(2, 26, events.length, 1).getValues();
-    for (const e of events) e.reason = reasons[e.row - 2][0];
+    const columns = log.getMaxColumns() >= 28 ? 3 : 1;
+    const details = log.getRange(2, 26, events.length, columns).getValues();
+    for (const e of events) {
+      const [reason, consent, notice] = details[e.row - 2];
+      e.reason = reason;
+      if (e.action === "enter" && consent === "동의" && notice)
+        e.mediaNotice = notice;
+    }
   }
   return { ...view, events };
 }
@@ -497,6 +505,11 @@ function sign({ log, people, events, open, schedule, testing }, req) {
   } else if (!ALLOW[p.status].includes(action) || req.last !== p.last)
     return "stale";
   if (
+    action === "enter" &&
+    (req.mediaConsent !== true || req.mediaNotice !== MEDIA_NOTICE)
+  )
+    return "consent";
+  if (
     typeof png !== "string" ||
     png.length > CHUNK * PARTS ||
     png.length < 110 ||
@@ -526,7 +539,7 @@ function sign({ log, people, events, open, schedule, testing }, req) {
   ];
   for (let i = 0; i < png.length; i += CHUNK)
     values.push("'" + png.slice(i, i + CHUNK));
-  if (item?.reason) {
+  if (item?.reason || action === "enter") {
     if (!log.getRange(1, 26).getValues()[0][0]) {
       log
         .getRange(1, 26)
@@ -537,7 +550,26 @@ function sign({ log, people, events, open, schedule, testing }, req) {
       log.setColumnWidth(26, 320);
     }
     while (values.length < 25) values.push("");
-    values.push("'" + item.reason);
+    values.push(item?.reason ? "'" + item.reason : "");
+  }
+  if (action === "enter") {
+    // AA·AB는 서명과 같은 행에 기록한다. 예전 입장에는 동의를 소급하지 않는다.
+    const width = log.getMaxColumns();
+    if (width < 28) log.insertColumnsAfter(width, 28 - width);
+    const header = log.getRange(1, 27, 1, 2);
+    const labels = ["촬영·SNS 게시", "입장 시 동의 문구"];
+    const existing = header.getValues()[0];
+    if (existing.some((s, i) => s && s !== labels[i])) return "setup";
+    if (existing.some((s) => !s)) {
+      header
+        .setValues([labels])
+        .setBackground("#20365e")
+        .setFontColor("#ffffff")
+        .setFontWeight("bold");
+      log.setColumnWidth(27, 145);
+      log.setColumnWidth(28, 420);
+    }
+    values.push("동의", MEDIA_NOTICE);
   }
   if (row > log.getMaxRows()) log.insertRowsAfter(log.getMaxRows(), 100);
   // 한 행에 동작과 서명을 함께 쓰고 성공한 뒤에만 수령 상태를 알린다.

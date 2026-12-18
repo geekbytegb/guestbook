@@ -179,6 +179,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       if (res.people && res.open)
         setView({
           people: res.people,
+          mediaNotice: res.mediaNotice,
           open: res.open,
           phases: res.phases ?? {
             lunch: res.open.lunch ? "serving" : "before",
@@ -245,9 +246,14 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         setImage("");
       }
       if (
-        ["received", "stale", "closed", "unregistered", "qrRequired"].includes(
-          res.error || "",
-        )
+        [
+          "received",
+          "stale",
+          "closed",
+          "unregistered",
+          "qrRequired",
+          "consent",
+        ].includes(res.error || "")
       )
         setSigning(undefined);
       if (
@@ -401,8 +407,14 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setMealNotice(undefined);
     setMessage("");
     setRetry(false);
+    if (action === "enter" && !view?.mediaNotice) {
+      setMessage(errors.consent);
+      void refresh();
+      return;
+    }
     setSigning({
       action,
+      mediaNotice: action === "enter" ? view?.mediaNotice : undefined,
       key: requestId(),
       last: current.last,
       testing: view?.testing,
@@ -479,7 +491,37 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
-      {!admin && <WinterPanorama station={station} active={!!current} />}
+      {current &&
+        signing?.action === "enter" &&
+        !signing.mediaConsent &&
+        signing.mediaNotice && (
+          <ConfirmDialog
+            tone="neutral"
+            title="촬영 및 SNS 게시 동의"
+            message={signing.mediaNotice}
+            confirmLabel="동의하고 계속"
+            cancelLabel="동의하지 않음"
+            onCancel={() => {
+              setSigning(undefined);
+              setMessage(
+                "입장을 잠시 보류했습니다. 현장 운영진에게 문의해 주세요.",
+              );
+            }}
+            onConfirm={() => {
+              if (
+                current.last !== signing.last ||
+                signing.mediaNotice !== view.mediaNotice
+              ) {
+                setSigning(undefined);
+                setMessage(
+                  current.last !== signing.last ? errors.stale : errors.consent,
+                );
+                return;
+              }
+              setSigning({ ...signing, mediaConsent: true });
+            }}
+          />
+        )}
       {clearing && admin && (
         <ConfirmDialog
           title={"테스트 기록 " + clearing.length + "건을 삭제할까요?"}
@@ -567,6 +609,15 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
               {record.reason && (
                 <p className="ws-reason-text">사유 · {record.reason}</p>
               )}
+              {record.action === "enter" &&
+                (record.mediaNotice ? (
+                  <details className="media-proof">
+                    <summary>촬영·SNS 게시 동의 완료</summary>
+                    <p>{record.mediaNotice}</p>
+                  </details>
+                ) : (
+                  <p>촬영·SNS 게시 동의 기록 없음</p>
+                ))}
               <img className="ws-image" src={image} alt="저장된 서명" />
               <div className="ws-file-actions">
                 <a
@@ -694,6 +745,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                           <span>
                             {e.test ? "[테스트] " : ""}
                             {actions[e.action]}
+                            {e.mediaNotice && " · SNS 동의"}
                             {e.reason ? " · 사유 있음" : ""}
                           </span>
                           <span>
@@ -864,13 +916,14 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                   {current.status} {current.last ? time(current.last) : ""}
                 </p>
                 {notice}
-                {signing ? (
+                {signing?.action === "enter" &&
+                !signing.mediaConsent ? null : signing ? (
                   <ReasonGate
                     key={signing.key}
                     id={current.id}
                     choice={signing}
                     token={token}
-                    restart={() => select(signing.action)}
+                    restart={() => setSigning({ ...signing, key: requestId() })}
                   >
                     <Sign
                       key={signing.key}
@@ -927,6 +980,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
           </aside>
         </div>
       )}
+      {!admin && <WinterPanorama station={station} active={!!current} />}
     </main>
   );
 }
@@ -1035,10 +1089,16 @@ function WinterPanorama({
 function Welcome({ people }: { people: Person[] }) {
   return (
     <div className="welcome">
+      <div className="winter-lights" aria-hidden="true" />
       <div className="welcome-copy">
         <span className="ws-kicker">WINTER WORKSHOP 2026</span>
-        <h2>겨울 워크숍 출석부</h2>
-        <p>본인 이름을 선택해 주세요.</p>
+        <h2>
+          겨울 워크숍 <span>출석부</span>
+        </h2>
+        <p>
+          <Icon name="arrow-left" size={20} />
+          본인 이름을 선택해 주세요
+        </p>
       </div>
       <img src="./geekie.png" alt="겨울 워크숍 팻말을 든 긱이" />
       <div className="stats">

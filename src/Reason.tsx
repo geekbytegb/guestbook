@@ -11,6 +11,8 @@ import {
 import { useNow } from "./hooks.ts";
 
 export type Choice = {
+  mediaNotice?: string;
+  mediaConsent?: true;
   action: Action;
   key: string;
   last: number;

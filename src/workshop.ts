@@ -32,6 +32,7 @@ export interface Person {
   received: Record<Meal, number>;
 }
 export interface Signed {
+  mediaNotice?: string;
   id: string;
   key: string;
   action: Action;
@@ -41,6 +42,7 @@ export interface Signed {
 }
 export type Hours = { start: string; end: string };
 export interface View {
+  mediaNotice?: string;
   schedule?: Hours;
   testing?: boolean;
   open: Record<Meal, boolean>;
@@ -65,6 +67,8 @@ export const transitions: Record<Person["status"], Action[]> = {
   퇴장: ["enter"],
 };
 export const errors: Record<string, string> = {
+  consent:
+    "촬영·게시 안내를 다시 확인해 주세요. 팝업이 보이지 않으면 새로고침해 주세요.",
   qrExpired:
     "QR 코드가 만료되었거나 취소되었습니다. 키오스크에서 다시 선택해 주세요.",
   qrRequired:

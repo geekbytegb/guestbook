@@ -26,6 +26,9 @@ function setup() {
       action,
       last,
       key: randomBytes(16).toString("hex"),
+      ...(action === "enter"
+        ? { mediaConsent: true, mediaNotice: kiosk().mediaNotice }
+        : {}),
       ...extra,
     };
     if (["enter", "leave", "exit"].includes(action)) {
@@ -104,7 +107,14 @@ test("QR 단일 제출, 기기와 동작 제한, 만료·취소, 사유와 원�
     'Date.now=()=>Date.parse("2026-12-18T11:00:00+09:00")',
     sheet.script,
   );
-  const args = { action: "enter", id: "P01", key: "a".repeat(32), last: 0 };
+  const args = {
+    action: "enter",
+    id: "P01",
+    key: "a".repeat(32),
+    last: 0,
+    mediaConsent: true,
+    mediaNotice: kiosk().mediaNotice,
+  };
   const { code } = kiosk("prepare", args);
   const submit = (reason) => sheet.call({ v: 2, op: "reason", code, reason });
   assert.deepEqual(sheet.call({ v: 2, op: "checkReason", code }), {
@@ -181,6 +191,48 @@ test("오전 9시부터 테스트와 실사용 분리, 관리자 일괄 삭제 �
   assert.ok(result.people[0].applied.lunch);
   assert.ok(result.open.lunch);
   assert.equal(sheet.book.getSheetByName("서명 기록").images.length, 1);
+});
+test("촬영 동의는 현재 문구로 서명한 입장만 기록하고 취소 시 함께 삭제한다", () => {
+  const { kiosk, admin, sheet, sign } = setup();
+  const notice = kiosk().mediaNotice;
+  assert.match(notice, /Geek Byte와 숏버스 스테이션/);
+  const log = sheet.book.getSheetByName("서명 기록");
+  assert.equal(sign("enter", 0, { mediaConsent: false }).error, "consent");
+  assert.equal(sign("enter", 0, { mediaConsent: undefined }).error, "consent");
+  assert.equal(sign("enter", 0, { mediaConsent: "true" }).error, "consent");
+  assert.equal(sign("enter", 0, { mediaNotice: "이전 문구" }).error, "consent");
+  assert.equal(log.getLastRow(), 1);
+  const key = "1".repeat(32);
+  assert.ok(sign("enter", 0, { key }).ok);
+  assert.ok(sign("enter", 0, { key }).ok);
+  assert.equal(log.getLastRow(), 2);
+  assert.equal(log.cell(2, 26), "테스트 사유");
+  assert.equal(log.cell(2, 27), "동의");
+  assert.equal(log.cell(2, 28), notice);
+  assert.equal(admin().events[0].mediaNotice, notice);
+  assert.equal(admin("signature", { key }).png, png);
+  assert.equal(kiosk().events, undefined);
+  assert.ok(kiosk("undo", { key }).ok);
+  assert.equal(log.getLastRow(), 1);
+  assert.equal(admin().events.length, 0);
+});
+test("기존 입장에 동의를 소급하지 않고 재입장 시에는 다시 받는다", () => {
+  const { sheet, admin, sign } = setup();
+  const log = sheet.book.getSheetByName("서명 기록");
+  const at = Date.parse("2026-12-18T10:00:00+09:00");
+  log.getRange(2, 6, 1, 4).setValues([["P01", "old", "enter", at]]);
+  assert.equal(admin().events[0].mediaNotice, undefined);
+  const leave = sign("exit", at);
+  assert.ok(leave.ok);
+  assert.equal(
+    sign("enter", leave.people[0].last, { mediaConsent: false }).error,
+    "consent",
+  );
+  assert.ok(sign("enter", leave.people[0].last).ok);
+  const history = admin().events;
+  assert.equal(history[0].mediaNotice, undefined);
+  assert.equal(history[1].mediaNotice, undefined);
+  assert.ok(history[2].mediaNotice);
 });
 test("입장, 외출, 복귀, 퇴장, 재입장과 서명 보존", () => {
   const { admin, sign, sheet } = setup();

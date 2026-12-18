@@ -57,7 +57,7 @@ export default function ConfirmDialog({
   return (
     <div className="dialog-backdrop">
       <div
-        className="dialog"
+        className={"dialog dialog-" + tone}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-title"
