@@ -504,6 +504,7 @@ function sign({ log, people, events, open, schedule, testing }, req) {
     if (p.received[action]) return "received";
     if (!p.applied[action]) return "unregistered";
     if (!open[action]) return "closed";
+    if (p.status === "외출 중") return "returnFirst";
   } else if (p.status === "외출 중" && action === "exit") return "returnFirst";
   else if (!ALLOW[p.status].includes(action) || req.last !== p.last)
     return "stale";
@@ -670,12 +671,12 @@ function removeSignature({ log, events }, req, admin) {
     let status = "미입장";
     let previous;
     for (const other of events) {
-      if (
-        other.id !== event.id ||
-        other.test !== event.test ||
-        MEALS.includes(other.action)
-      )
+      if (other.id !== event.id || other.test !== event.test) continue;
+      if (MEALS.includes(other.action)) {
+        // 복귀 삭제로 식사 수령 시점이 외출 중으로 바뀌는 경우만 차단한다.
+        if (status === "외출 중" && previous === "back") return "dependent";
         continue;
+      }
       // 예전 버전의 외출 직후 퇴장은 보존하되, 복귀 삭제로 그 순서를 만들 수는 없다.
       if (other !== event) {
         const legacy = previous === "leave" && other.action === "exit";

@@ -158,7 +158,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     )
       setReturnFor("");
   }, [current, signing, busy, returnFor]);
-  // 다른 기기에서 배식을 닫거나 수령한 경우 진행 중인 식사 서명도 중지한다.
+  // 다른 기기에서 외출하거나 배식·수령 상태가 바뀌면 진행 중인 식사 서명도 중지한다.
   useEffect(() => {
     if (!current || !view || busy || admin) return;
     const meal = signing?.action;
@@ -257,7 +257,9 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       if (res.error === "returnFirst" && current && op === "sign") {
         setSigning(undefined);
         setRetry(false);
-        setReturnFor(current.id);
+        if (signing?.action === "lunch" || signing?.action === "dinner")
+          setMealNotice(signing.action);
+        else setReturnFor(current.id);
         return;
       }
       if (op === "sign")
@@ -326,7 +328,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     view &&
     mealIssue(current, mealNotice, view.phases[mealNotice]);
   const notice =
-    message || mealError ? (
+    message || (mealError && mealError !== "returnFirst") ? (
       <p className="ws-alert" role="alert">
         {message ||
           (mealError &&
@@ -516,23 +518,31 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
-      {current?.status === "외출 중" && returnFor === current.id && (
-        <ConfirmDialog
-          tone="neutral"
-          title="먼저 복귀 서명을 해 주세요"
-          message={
-            current.name +
-            " 님은 현재 외출 중입니다. 복귀 서명을 완료한 뒤 퇴장을 선택해 주세요."
-          }
-          cancelLabel="닫기"
-          confirmLabel="복귀 서명하기"
-          onCancel={() => setReturnFor("")}
-          onConfirm={() => {
-            setReturnFor("");
-            select("back");
-          }}
-        />
-      )}
+      {current?.status === "외출 중" &&
+        (returnFor === current.id || mealError === "returnFirst") && (
+          <ConfirmDialog
+            tone="neutral"
+            title="먼저 복귀 서명을 해 주세요"
+            message={
+              current.name +
+              " 님은 현재 외출 중입니다. 복귀 서명을 완료한 뒤 " +
+              (mealError === "returnFirst" && mealNotice
+                ? actions[mealNotice]
+                : "퇴장") +
+              "을 선택해 주세요."
+            }
+            cancelLabel="닫기"
+            confirmLabel="복귀 서명하기"
+            onCancel={() => {
+              setReturnFor("");
+              setMealNotice(undefined);
+            }}
+            onConfirm={() => {
+              setReturnFor("");
+              select("back");
+            }}
+          />
+        )}
       {current &&
         signing?.action === "enter" &&
         !signing.mediaConsent &&
@@ -1180,9 +1190,11 @@ function MealButton({
         ? "수령 완료"
         : reason === "unregistered"
           ? "미신청"
-          : reason
-            ? phaseLabel[phase]
-            : "수령"}
+          : reason === "returnFirst"
+            ? "복귀 후 수령"
+            : reason
+              ? phaseLabel[phase]
+              : "수령"}
     </button>
   );
 }

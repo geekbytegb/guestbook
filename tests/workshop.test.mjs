@@ -346,6 +346,52 @@ test("두 키오스크에 점심과 저녁 3단계 변경을 즉시 반영하고
   assert.ok(second().people[0].received.lunch);
   assert.equal(second().events, undefined);
 });
+test("외출 중에는 두 기기에서 점심·저녁을 받을 수 없고 복귀 서명 후 수령한다", () => {
+  const { sheet, kiosk, admin, sign, api } = setup();
+  const second = api("kiosk");
+  const meals = ["lunch", "dinner"];
+  for (const meal of meals) {
+    assert.ok(admin("configure", { meal, id: "P01", value: true }).ok);
+    assert.ok(admin("configure", { meal, phase: "serving" }).ok);
+  }
+  const entered = sign("enter").people[0];
+  vm.runInContext(
+    'Date.now=()=>Date.parse("2026-12-18T11:30:00+09:00")',
+    sheet.script,
+  );
+  const away = sign("leave", entered.last).people[0];
+  for (const action of meals) {
+    // 다른 기기가 외출 전부터 열어 둔 서명 화면에서 제출해도 차단한다.
+    for (const [client, last] of [
+      [kiosk, away.last],
+      [second, entered.last],
+    ]) {
+      const result = client("sign", {
+        id: away.id,
+        action,
+        last,
+        png,
+        key: randomBytes(16).toString("hex"),
+      });
+      assert.equal(result.error, "returnFirst");
+      assert.equal(result.people[0].status, "외출 중");
+      assert.equal(result.people[0].received[action], 0);
+    }
+  }
+  assert.equal(admin().events.length, 2);
+  assert.equal(sheet.book.getSheetByName("서명 기록").images.length, 2);
+  const returned = sign("back", away.last).people[0];
+  for (const meal of meals) {
+    assert.ok(sign(meal, returned.last).ok);
+    assert.ok(second().people[0].received[meal]);
+  }
+  const back = admin().events[2];
+  assert.equal(admin("delete", back).error, "dependent");
+  assert.equal(kiosk("undo", { key: back.key }).error, "dependent");
+  assert.ok(sign("leave", returned.last).ok);
+  for (const meal of meals) assert.equal(sign(meal).error, "received");
+});
+
 test("식사별 신청과 배식, 두 기기의 중복 수령 차단 및 재전송", () => {
   const { sheet, kiosk, admin, sign, api } = setup();
   const kiosk2 = api("kiosk");
