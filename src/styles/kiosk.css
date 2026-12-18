@@ -65,6 +65,22 @@
   color: #68e9c8;
   font-size: 15px;
 }
+.meal-live b {
+  white-space: nowrap;
+}
+.meal-live [data-phase="before"] {
+  color: #b2c2db;
+}
+.meal-live [data-phase="ended"] {
+  color: #ffb2be;
+}
+@media (max-width: 430px) {
+  .directory-head .meal-live {
+    display: grid;
+    gap: 2px;
+    justify-items: end;
+  }
+}
 .directory .ws-tools {
   flex: none;
   margin: 19px 0 16px;
@@ -129,6 +145,28 @@
   box-shadow: inset 0 0 0 1px #96acff;
   opacity: 1;
 }
+.name-list button[data-state="입장 중"] {
+  background: linear-gradient(120deg, #087343, #07583c);
+  border-color: #2b996c;
+  --card-detail: #d1ffe6;
+}
+.name-list button[data-state="외출 중"] {
+  background: linear-gradient(120deg, #ffe581, #f5c443);
+  border-color: #ffe795;
+  color: #302307;
+  --card-detail: #50390b;
+}
+.name-list button[data-state="퇴장"] {
+  background: linear-gradient(120deg, #b12b3c, #872030);
+  border-color: #d45562;
+  --card-detail: #ffe1e4;
+}
+.name-list button[data-state]:not([data-state="미입장"])[aria-pressed="true"] {
+  border-color: white;
+  box-shadow:
+    inset 0 0 0 2px white,
+    inset 0 0 0 4px #06132966;
+}
 .name-line,
 .status-line {
   width: 100%;
@@ -140,7 +178,7 @@
   flex: none;
 }
 .name-line .role {
-  color: #bfcde6;
+  color: var(--card-detail, #bfcde6);
   font-weight: 500;
   font-size: 14px;
   letter-spacing: -0.045em;
@@ -149,7 +187,7 @@
 }
 .status-line {
   font-size: 14px;
-  color: #b7c4dc;
+  color: var(--card-detail, #b7c4dc);
   gap: 7px;
   font-weight: 500;
 }
@@ -165,7 +203,7 @@
   background: #52e3b1;
 }
 .status-line[data-state="외출 중"]::before {
-  background: #ffd071;
+  background: var(--card-detail, #ffd071);
 }
 .status-line[data-state="퇴장"]::before {
   background: #fa849c;

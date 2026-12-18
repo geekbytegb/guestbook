@@ -207,6 +207,42 @@ test("입장, 외출, 복귀, 퇴장, 재입장과 서명 보존", () => {
   assert.equal(sheet.book.getSheetByName("출석부").cell(2, 7), "입장 중");
   assert.equal(sheet.book.formulas.length, 0);
 });
+test("두 키오스크에 점심과 저녁 3단계 변경을 즉시 반영하고 종료 시 서명을 거부", () => {
+  const { admin, kiosk, api, sign, sheet } = setup();
+  const second = api("kiosk");
+  assert.deepEqual(kiosk().phases, { lunch: "before", dinner: "before" });
+  assert.equal(
+    second("configure", { meal: "lunch", phase: "serving" }).error,
+    "denied",
+  );
+  assert.equal(
+    admin("configure", { meal: "dinner", phase: "invalid" }).error,
+    "invalid",
+  );
+  assert.ok(admin("configure", { meal: "lunch", id: "P01", value: true }).ok);
+  assert.ok(admin("configure", { meal: "dinner", phase: "serving" }).ok);
+  for (const phase of ["serving", "ended", "before", "serving"]) {
+    const result = admin("configure", { meal: "lunch", phase });
+    assert.ok(result.ok);
+    const n = sheet.stats.opens;
+    for (const client of [kiosk, second]) {
+      const state = client();
+      assert.deepEqual(state.phases, { lunch: phase, dinner: "serving" });
+      assert.equal(state.open.lunch, phase === "serving");
+      assert.ok(state.people[0].applied.lunch);
+      assert.equal(state.events, undefined);
+    }
+    assert.equal(sheet.stats.opens, n);
+    sheet.cache.clear();
+    assert.equal(second().phases.lunch, phase);
+    if (phase !== "serving") assert.equal(sign("lunch").error, "closed");
+  }
+  assert.ok(sign("lunch").ok);
+  assert.ok(admin("configure", { meal: "lunch", phase: "ended" }).ok);
+  assert.equal(sign("lunch").error, "received");
+  assert.ok(second().people[0].received.lunch);
+  assert.equal(second().events, undefined);
+});
 test("식사별 신청과 배식, 두 기기의 중복 수령 차단 및 재전송", () => {
   const { sheet, kiosk, admin, sign, api } = setup();
   const kiosk2 = api("kiosk");

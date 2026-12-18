@@ -290,7 +290,7 @@ function handle(req) {
     )
       return fail("denied");
     const cache = CacheService.getScriptCache(),
-      key = "kiosk-v3-" + (Date.now() < TEST_END);
+      key = "kiosk-v4-" + (Date.now() < TEST_END);
     if (req.op === "read" && !admin) {
       const cached = cache.get(key);
       if (cached) return JSON.parse(cached);
@@ -329,26 +329,32 @@ function handle(req) {
       const updated = readBook();
       summary(updated);
       SpreadsheetApp.flush();
+      cacheKiosk(cache, key, updated);
       return { ok: true, ...snapshot(updated, admin) };
     }
     if (req.op === "configure" || req.op === "sign") {
       cache.remove(key);
       const error = req.op === "sign" ? sign(data, req) : configure(data, req);
       if (error) return { ...fail(error), ...snapshot(data, admin) };
-      summary(data);
+      if (req.op === "sign") summary(data);
       SpreadsheetApp.flush();
     }
+    if (!admin || req.op === "configure") cacheKiosk(cache, key, data);
     const view = snapshot(data, admin);
-    if (!admin) cache.put(key, JSON.stringify({ ok: true, ...view }), 12);
     return { ...auth, ...view };
   } finally {
     lock.releaseLock();
   }
 }
 
+function cacheKiosk(cache, key, data) {
+  // 관리자 변경 요청이 끝나기 전에 두 기기가 읽는 공개 범위의 상태만 갱신한다.
+  cache.put(key, JSON.stringify({ ok: true, ...snapshot(data, false) }), 12);
+}
+
 function snapshot(data, admin) {
-  const { people, open, events, schedule, log } = data;
-  const view = { people, open, schedule, testing: data.testing };
+  const { people, open, phases, events, schedule, log } = data;
+  const view = { people, open, phases, schedule, testing: data.testing };
   if (!admin) return view;
   if (events.length) {
     const reasons = log.getRange(2, 26, events.length, 1).getValues();
@@ -397,14 +403,19 @@ function readBook() {
   events.sort((a, b) => a.at - b.at || a.row - b.row);
   const testing = Date.now() < TEST_END;
   for (const e of events) if (e.test === testing) apply(byId.get(e.id), e);
-  const open = {
-    lunch: props().getProperty("lunch") === "on",
-    dinner: props().getProperty("dinner") === "on",
-  };
+  const phases = {},
+    open = {};
+  for (const meal of MEALS) {
+    const saved = props().getProperty(meal);
+    // 구 버전의 off와 미설정은 배식 전으로 해석한다.
+    phases[meal] =
+      saved === "on" ? "serving" : saved === "ended" ? "ended" : "before";
+    open[meal] = phases[meal] === "serving";
+  }
   const schedule =
     JSON.parse(props().getProperty("WORKSHOP_HOURS") || "null") ||
     DEFAULT_HOURS;
-  return { list, log, people, events, open, schedule, testing };
+  return { list, log, people, events, open, phases, schedule, testing };
 }
 
 function apply(person, event) {
@@ -446,11 +457,20 @@ function configure(data, req) {
     return;
   }
   const { meal, value, id } = req;
-  if (!MEALS.includes(meal) || typeof value !== "boolean") return "invalid";
+  if (!MEALS.includes(meal)) return "invalid";
   if (id === undefined) {
-    props().setProperty(meal, value ? "on" : "off");
-    open[meal] = value;
+    const phase =
+      req.phase === undefined && typeof value === "boolean"
+        ? value
+          ? "serving"
+          : "ended"
+        : req.phase;
+    if (!["before", "serving", "ended"].includes(phase)) return "invalid";
+    props().setProperty(meal, phase === "serving" ? "on" : phase);
+    data.phases[meal] = phase;
+    open[meal] = phase === "serving";
   } else {
+    if (typeof value !== "boolean" || req.phase !== undefined) return "invalid";
     const index = people.findIndex((p) => p.id === id);
     if (index < 0) return "invalid";
     if (people[index].received[meal]) return "received";

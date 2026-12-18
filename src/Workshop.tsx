@@ -12,6 +12,9 @@ import {
   actions,
   errors,
   mealLabel,
+  mealIssue,
+  phases,
+  phaseLabel,
   meals,
   request,
   requestId,
@@ -20,6 +23,7 @@ import {
   type Action,
   type Hours,
   type Meal,
+  type Phase,
   type Person,
   type Reply,
   type Role,
@@ -76,6 +80,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const [view, setView] = useState<View>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [mealNotice, setMealNotice] = useState<Meal>();
   const [offline, setOffline] = useState(false);
   const [person, setPerson] = useState("");
   const [signing, setSigning] = useState<Choice>();
@@ -93,9 +98,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const version = useRef(0);
   const sending = useRef(false);
   const polling = useRef(false);
+  const changes = useRef<BroadcastChannel | null>(null);
   const current = view?.people.find((p) => p.id === person);
   const home = useCallback(() => {
     setPerson("");
+    setMealNotice(undefined);
     setSigning(undefined);
     setQuery("");
     setFilter("전체");
@@ -129,6 +136,22 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     home,
   );
   useAppUpdate(!admin && !person && !busy && !query && !password);
+  // 다른 기기에서 배식을 닫거나 수령한 경우 진행 중인 식사 서명도 중지한다.
+  useEffect(() => {
+    if (!current || !view || busy || admin) return;
+    const meal = signing?.action;
+    if (
+      (meal === "lunch" || meal === "dinner") &&
+      mealIssue(current, meal, view.phases[meal])
+    ) {
+      setSigning(undefined);
+      setRetry(false);
+      setMessage("");
+      setMealNotice(meal);
+    }
+    if (mealNotice && !mealIssue(current, mealNotice, view.phases[mealNotice]))
+      setMealNotice(undefined);
+  }, [current, view, busy, admin, signing, mealNotice]);
   useEffect(() => {
     if (!done || busy || confirm) return;
     const t = setTimeout(home, cancelled ? 2200 : 8500);
@@ -150,6 +173,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         setView({
           people: res.people,
           open: res.open,
+          phases: res.phases ?? {
+            lunch: res.open.lunch ? "serving" : "before",
+            dinner: res.open.dinner ? "serving" : "before",
+          },
           events: res.events,
           schedule: res.schedule,
           testing: res.testing,
@@ -173,15 +200,22 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   useEffect(() => {
     if (!token) return;
     void refresh();
-    const timer = setInterval(refresh, 15000);
+    const timer = setInterval(refresh, admin ? 10000 : 2000);
+    // 같은 브라우저의 다른 탭에는 갱신 신호만 보낸다. 데이터는 서버에서 다시 확인한다.
+    const channel =
+      typeof BroadcastChannel === "function" ? new BroadcastChannel(KEY) : null;
+    changes.current = channel;
+    if (channel) channel.onmessage = refresh;
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("online", refresh);
     return () => {
       clearInterval(timer);
+      channel?.close();
+      changes.current = null;
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [refresh, token]);
+  }, [refresh, token, admin]);
 
   async function send(op: string, body: object) {
     if (sending.current) return;
@@ -209,7 +243,13 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         )
       )
         setSigning(undefined);
-      setMessage(errors[res.error || ""] || errors.error);
+      if (
+        op === "sign" &&
+        (signing?.action === "lunch" || signing?.action === "dinner") &&
+        ["closed", "received", "unregistered"].includes(res.error || "")
+      )
+        setMealNotice(signing.action);
+      else setMessage(errors[res.error || ""] || errors.error);
       playSound("error");
       return;
     }
@@ -218,6 +258,8 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       setToken(res.token);
       setPassword("");
     }
+    if (["configure", "sign", "undo", "delete", "clearTests"].includes(op))
+      changes.current?.postMessage("refresh");
     if (op === "clearTests") setMessage("테스트 데이터만 삭제했습니다.");
     if (op === "configure" && "schedule" in body)
       setMessage("워크숍 시각을 저장했습니다.");
@@ -244,11 +286,22 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       window.scrollTo(0, 0);
     }
   }
-  const notice = message ? (
-    <p className="ws-alert" role="alert">
-      {message}
-    </p>
-  ) : null;
+  const mealError =
+    mealNotice &&
+    current &&
+    view &&
+    mealIssue(current, mealNotice, view.phases[mealNotice]);
+  const notice =
+    message || mealError ? (
+      <p className="ws-alert" role="alert">
+        {message ||
+          (mealError &&
+            mealNotice &&
+            (mealError === "ended" || mealError === "before"
+              ? mealLabel[mealNotice] + " " + errors[mealError]
+              : errors[mealError]))}
+      </p>
+    ) : null;
   const changeMode = () => {
     home();
     switchMode();
@@ -338,6 +391,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   );
   function select(action: Action) {
     if (!current) return;
+    setMealNotice(undefined);
     setMessage("");
     setRetry(false);
     setSigning({
@@ -571,23 +625,35 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                     <div className="ws-service" key={m}>
                       <div>
                         <strong>
-                          {mealLabel[m]} ·{" "}
-                          {view.open[m] ? "배식 중" : "배식 꺼짐"}
+                          {mealLabel[m]} · {phaseLabel[view.phases[m]]}
                         </strong>
                         <p>
                           신청 {people.filter((p) => p.applied[m]).length}명 ·
                           수령 {people.filter((p) => p.received[m]).length}명
                         </p>
                       </div>
-                      <button
-                        className={view.open[m] ? red : light}
-                        disabled={busy}
-                        onClick={() =>
-                          send("configure", { meal: m, value: !view.open[m] })
-                        }
+                      <div
+                        className="meal-controls"
+                        role="group"
+                        aria-label={mealLabel[m] + " 배식 상태"}
                       >
-                        {mealLabel[m]} {view.open[m] ? "종료" : "시작"}
-                      </button>
+                        {phases.map((phase) => (
+                          <button
+                            key={phase}
+                            type="button"
+                            aria-label={mealLabel[m] + " " + phaseLabel[phase]}
+                            aria-pressed={view.phases[m] === phase}
+                            data-phase={phase}
+                            disabled={busy}
+                            onClick={() => {
+                              if (view.phases[m] !== phase)
+                                void send("configure", { meal: m, phase });
+                            }}
+                          >
+                            {phaseLabel[phase]}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -690,9 +756,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
               <h1>내 이름 찾기</h1>
               <span>{filtered.length}명</span>
               <div className="meal-live">
-                {meals.map(
-                  (m) => view.open[m] && <b key={m}>{mealLabel[m]} 배식 중</b>,
-                )}
+                {meals.map((m) => (
+                  <b key={m} data-phase={view.phases[m]}>
+                    {mealLabel[m]} {phaseLabel[view.phases[m]]}
+                  </b>
+                ))}
               </div>
             </div>
             <fieldset
@@ -705,8 +773,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                   <button
                     key={p.id}
                     aria-pressed={p.id === person}
+                    data-state={p.status}
                     onClick={() => {
                       setPerson(p.id);
+                      setMealNotice(undefined);
                       setMessage("");
                       void refresh();
                     }}
@@ -828,10 +898,12 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                           key={m}
                           meal={m}
                           person={current}
-                          open={view.open[m]}
-                          click={(reason) =>
-                            reason ? setMessage(errors[reason]) : select(m)
-                          }
+                          phase={view.phases[m]}
+                          click={(reason) => {
+                            setMessage("");
+                            if (reason) setMealNotice(m);
+                            else select(m);
+                          }}
                         />
                       ))}
                     </div>
@@ -931,21 +1003,15 @@ function Welcome({ people }: { people: Person[] }) {
 function MealButton({
   meal,
   person,
-  open,
+  phase,
   click,
 }: {
   meal: Meal;
   person: Person;
-  open: boolean;
+  phase: Phase;
   click: (reason: string) => void;
 }) {
-  const reason = person.received[meal]
-    ? "received"
-    : !person.applied[meal]
-      ? "unregistered"
-      : !open
-        ? "closed"
-        : "";
+  const reason = mealIssue(person, meal, phase);
   return (
     <button
       aria-disabled={!!reason}
@@ -957,8 +1023,8 @@ function MealButton({
         ? "수령 완료"
         : reason === "unregistered"
           ? "미신청"
-          : reason === "closed"
-            ? "배식 전·종료"
+          : reason
+            ? phaseLabel[phase]
             : "수령"}
     </button>
   );

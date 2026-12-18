@@ -300,6 +300,49 @@
 }
 .ws-service {
   padding: 20px;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+}
+.ws-service > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  justify-content: space-between;
+}
+.meal-controls {
+  padding: 4px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  border-radius: 14px;
+  background: #0d1627;
+}
+.meal-controls button {
+  min-height: 48px;
+  padding: 5px 2px;
+  font-size: clamp(14px, 1.65vw, 17px);
+  border-radius: 10px;
+  font-weight: 700;
+  color: #b9c6df;
+  background: transparent;
+  border: 1px solid transparent;
+}
+.meal-controls button[aria-pressed="true"] {
+  color: white;
+  background: #344c78;
+  border-color: #8daadc;
+}
+.meal-controls button[aria-pressed="true"][data-phase="serving"] {
+  background: #125244;
+  border-color: #60d9ba;
+  color: #a6ffe6;
+}
+.meal-controls button[aria-pressed="true"][data-phase="ended"] {
+  background: #572737;
+  border-color: #df879d;
+  color: #ffd5df;
 }
 .ws-service strong {
   font-size: 20px;

@@ -3,6 +3,13 @@ import { sheetEndpoint } from "./sync/config.ts";
 
 export const meals = ["lunch", "dinner"] as const;
 export const mealLabel = { lunch: "점심", dinner: "저녁" };
+export const phases = ["before", "serving", "ended"] as const;
+export type Phase = (typeof phases)[number];
+export const phaseLabel = {
+  before: "배식 전",
+  serving: "배식 중",
+  ended: "배식 종료",
+};
 export const actions = {
   enter: "입장",
   leave: "외출",
@@ -37,6 +44,7 @@ export interface View {
   schedule?: Hours;
   testing?: boolean;
   open: Record<Meal, boolean>;
+  phases: Record<Meal, Phase>;
   people: Person[];
   events?: Signed[];
 }
@@ -73,6 +81,8 @@ export const errors: Record<string, string> = {
   received: "이미 수령 하셨습니다.",
   unregistered: "신청 내역이 없습니다. 운영진에게 문의해 주세요.",
   closed: "지금은 배식 시간이 아닙니다.",
+  before: "배식이 아직 시작되지 않았습니다.",
+  ended: "배식이 종료되었습니다.",
   missing: "이미 취소되었거나 삭제된 기록입니다.",
   dependent:
     "이후 출입 기록과 순서가 맞지 않습니다. 더 최근의 출입 서명을 먼저 확인해 주세요.",
@@ -86,6 +96,11 @@ export const errors: Record<string, string> = {
 };
 export function time(at: number) {
   return new Date(at + 9 * 3600000).toISOString().slice(11, 16);
+}
+export function mealIssue(person: Person, meal: Meal, phase: Phase) {
+  if (person.received[meal]) return "received";
+  if (!person.applied[meal]) return "unregistered";
+  return phase === "serving" ? "" : phase;
 }
 export function requestId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), (v) =>
