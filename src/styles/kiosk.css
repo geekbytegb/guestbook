@@ -1,3 +1,50 @@
+.workshop-shell {
+  position: relative;
+  isolation: isolate;
+}
+/* 같은 원점에서 그린 풍경 중 안내판 안쪽만 원래 선명도로 보인다. */
+.winter-viewport {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.winter-panorama {
+  position: absolute;
+  inset: -14px;
+  --snow: url("./snow-hills.svg");
+  --star-size: clamp(360px, 37vw, 610px);
+  background: #354fbd;
+}
+.winter-panorama::before,
+.winter-panorama::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    var(--snow) center var(--horizon, 70vh) / 100% 100% no-repeat,
+    url("./stars.svg") right 3vw top 7vh / var(--star-size) auto repeat,
+    #354fbd;
+}
+.winter-panorama::before {
+  filter: blur(4px);
+}
+.winter-panorama::after {
+  clip-path: var(--window, inset(100%));
+}
+.winter-panorama.covered::after {
+  display: none;
+}
+.kiosk-page .ws-bar span,
+.kiosk-page .directory-head > span,
+.meal-live [data-phase="before"] {
+  color: #e5edff;
+}
+.kiosk-page .ws-bar .btn,
+.kiosk-page .ws-testing {
+  background: #182856;
+}
 .station-shade {
   display: none;
 }
@@ -67,9 +114,6 @@
 }
 .meal-live b {
   white-space: nowrap;
-}
-.meal-live [data-phase="before"] {
-  color: #b2c2db;
 }
 .meal-live [data-phase="ended"] {
   color: #ffb2be;
@@ -230,12 +274,11 @@
   flex-direction: column;
   position: relative;
   isolation: isolate;
-  background: #1d2e58;
   border-radius: 28px;
   overflow: hidden;
   box-shadow:
-    0 16px 38px #030b1a33,
-    inset 0 0 0 1px #ffffff1f;
+    inset 0 0 0 1px #fff4,
+    0 5px 18px #0a1f501f;
 }
 .station.active {
   background: #17243d;
@@ -250,16 +293,8 @@
   text-align: center;
   align-items: center;
   justify-content: space-between;
-  background: #354fbd;
   padding: clamp(32px, 6vh, 80px) 5% 5%;
   gap: clamp(18px, 4vh, 45px);
-}
-.welcome:before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: url("./stars.svg") center/cover;
-  pointer-events: none;
 }
 .welcome-copy {
   position: relative;
@@ -294,24 +329,6 @@
   position: relative;
   z-index: 1;
   filter: drop-shadow(0 13px 9px #13145333);
-}
-.winter-ground {
-  background: #9abaff;
-  position: absolute;
-  bottom: -12%;
-  height: 44%;
-  width: 176%;
-  border-radius: 50% 50% 0 0;
-  transform: rotate(7deg);
-  box-shadow: 0 -9px 0 #c4d9ff33;
-}
-.winter-ground::after {
-  content: "";
-  position: absolute;
-  inset: 13% 0 0;
-  transform: rotate(-15deg);
-  border-radius: 60% 40% 0 0;
-  background: #e0ecff;
 }
 .stats {
   display: grid;
@@ -695,11 +712,14 @@
     bottom: 4%;
     object-position: center;
   }
-  .winter-ground {
-    width: 58%;
-    height: 38%;
-    bottom: -17%;
-    right: -15%;
+  .winter-panorama {
+    --snow: url("./snow-hills-portrait.svg");
+    --star-size: clamp(280px, 58vw, 440px);
+  }
+  .meal-live {
+    background: #192a59;
+    border-radius: 10px;
+    padding: 5px 8px;
   }
   .stats {
     position: absolute;
@@ -842,7 +862,8 @@
     top: 0;
     background: #101728;
     z-index: 1;
-    padding: 7px 0;
+    padding: 7px;
+    border-radius: 16px;
   }
   .meal-live {
     font-size: 12px;

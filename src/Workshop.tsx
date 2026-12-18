@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import ConfirmDialog from "./components/ConfirmDialog.tsx";
 import { ReasonGate, type Choice } from "./Reason.tsx";
 import Icon from "./components/Icon.tsx";
@@ -64,7 +70,7 @@ export default function Workshop() {
     return installPressSounds();
   }, []);
   return (
-    <div className="ws">
+    <div className="ws workshop-shell">
       <Session
         key={String(admin)}
         role={admin ? "admin" : "kiosk"}
@@ -76,6 +82,7 @@ export default function Workshop() {
 
 function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const admin = role === "admin";
+  const station = useRef<HTMLElement>(null);
   const [token, setToken] = useState(() => (admin ? "" : saved()));
   const [view, setView] = useState<View>();
   const [busy, setBusy] = useState(false);
@@ -472,6 +479,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
+      {!admin && <WinterPanorama station={station} active={!!current} />}
       {clearing && admin && (
         <ConfirmDialog
           title={"테스트 기록 " + clearing.length + "건을 삭제할까요?"}
@@ -798,6 +806,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
           </section>
           {current && <div className="station-shade" aria-hidden="true" />}
           <aside
+            ref={station}
             className={"station" + (current ? " active" : "")}
             aria-label="서명 안내"
           >
@@ -976,6 +985,53 @@ function Schedule({
   );
 }
 
+function WinterPanorama({
+  station,
+  active,
+}: {
+  station: { current: HTMLElement | null };
+  active: boolean;
+}) {
+  const scene = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const surface = scene.current;
+    const panel = station.current;
+    if (!surface || !panel || active) return;
+    const align = () => {
+      const page = surface.getBoundingClientRect();
+      const box = panel.getBoundingClientRect();
+      const top = box.top - page.top;
+      const radius = getComputedStyle(panel).borderTopLeftRadius;
+      surface.style.setProperty(
+        "--window",
+        `inset(${top}px ${page.right - box.right}px ${page.bottom - box.bottom}px ${box.left - page.left}px round ${radius})`,
+      );
+      const portrait = window.matchMedia("(max-width:840px)").matches;
+      surface.style.setProperty(
+        "--horizon",
+        `${top + box.height * (portrait ? 0.78 : 0.67)}px`,
+      );
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(surface);
+    observer.observe(panel);
+    window.addEventListener("resize", align);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", align);
+    };
+  }, [station, active]);
+  return (
+    <div className="winter-viewport" aria-hidden="true">
+      <div
+        className={active ? "winter-panorama covered" : "winter-panorama"}
+        ref={scene}
+      />
+    </div>
+  );
+}
+
 function Welcome({ people }: { people: Person[] }) {
   return (
     <div className="welcome">
@@ -985,7 +1041,6 @@ function Welcome({ people }: { people: Person[] }) {
         <p>본인 이름을 선택해 주세요.</p>
       </div>
       <img src="./geekie.png" alt="겨울 워크숍 팻말을 든 긱이" />
-      <div className="winter-ground" aria-hidden="true" />
       <div className="stats">
         {(["입장 중", "외출 중", "퇴장", "미입장"] as const).map((status) => (
           <div key={status}>
