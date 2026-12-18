@@ -472,7 +472,6 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
-      {!admin && <div className="winter-backdrop" aria-hidden="true" />}
       {clearing && admin && (
         <ConfirmDialog
           title={"테스트 기록 " + clearing.length + "건을 삭제할까요?"}

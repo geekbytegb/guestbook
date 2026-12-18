@@ -2,41 +2,10 @@
   display: none;
 }
 .kiosk-page {
-  --winter-sky: #354fbd;
-  --winter-hill: #9abaff;
-  --winter-snow: #e0ecff;
-  isolation: isolate;
   width: min(94%, 1420px);
   padding-bottom: max(15px, env(safe-area-inset-bottom));
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
-}
-/* 안내판 밖의 풍경만 흐리게 하고, 명단과 서명 영역은 또렷하게 유지한다. */
-.winter-backdrop {
-  position: fixed;
-  inset: -10px;
-  z-index: -1;
-  pointer-events: none;
-  overflow: hidden;
-  background: var(--winter-sky) url("./stars.svg") center top / 500px 800px
-    repeat;
-  opacity: 0.43;
-  filter: blur(2.5px);
-}
-.winter-backdrop::before,
-.winter-backdrop::after {
-  content: "";
-  position: absolute;
-  inset: auto -15% -25% -15%;
-  height: 54%;
-  border-radius: 50% 50% 0 0;
-  background: var(--winter-hill);
-  transform: rotate(-5deg);
-}
-.winter-backdrop::after {
-  bottom: -34%;
-  transform: rotate(5deg);
-  background: var(--winter-snow);
 }
 .kiosk-page .ws-bar {
   min-height: 76px;
@@ -281,7 +250,7 @@
   text-align: center;
   align-items: center;
   justify-content: space-between;
-  background: var(--winter-sky);
+  background: #354fbd;
   padding: clamp(32px, 6vh, 80px) 5% 5%;
   gap: clamp(18px, 4vh, 45px);
 }
@@ -327,7 +296,7 @@
   filter: drop-shadow(0 13px 9px #13145333);
 }
 .winter-ground {
-  background: var(--winter-hill);
+  background: #9abaff;
   position: absolute;
   bottom: -12%;
   height: 44%;
@@ -342,7 +311,7 @@
   inset: 13% 0 0;
   transform: rotate(-15deg);
   border-radius: 60% 40% 0 0;
-  background: var(--winter-snow);
+  background: #e0ecff;
 }
 .stats {
   display: grid;
