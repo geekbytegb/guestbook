@@ -237,7 +237,7 @@ export class FakeBook {
  * call(request): 태블릿이 보낸 것처럼 요청하고 대답(JSON)을 읽는다.
  * issueKey(): 시트 메뉴의 "연결 키 만들기"를 실행하고, 창에 뜬 연결 키를 돌려준다.
  */
-export function loadScript(book = new FakeBook()) {
+export function loadScript(book = new FakeBook(), source = SCRIPT) {
   const properties = new Map();
   /** 스크립트가 잠깐 기억해 두는 값. 실제로는 시간이 지나면 사라진다. 테스트에서는 clear() 로 시간이 지난 것을 흉내 낸다. */
   const cache = new Map();
@@ -339,7 +339,7 @@ export function loadScript(book = new FakeBook()) {
       getUuid: () => randomUUID(),
     },
   });
-  vm.runInContext(readFileSync(SCRIPT, "utf8"), context, {
+  vm.runInContext(readFileSync(source, "utf8"), context, {
     filename: "Code.js",
   });
 

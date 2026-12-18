@@ -6,7 +6,7 @@ import type { Transport } from "./types.ts";
 /** 시트가 이 시간 안에 대답하지 않으면 끊긴 것으로 본다. (스크립트는 보통 1–3초 안에 대답한다.) */
 const TIMEOUT_MS = 30_000;
 
-async function post(body: string): Promise<unknown> {
+export async function post(body: string): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {

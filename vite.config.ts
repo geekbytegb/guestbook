@@ -186,8 +186,8 @@ function linkPreview(siteUrl: string | undefined): Plugin {
   const properties: Record<string, string> = {
     "og:type": "website",
     "og:site_name": "Geek Byte",
-    "og:title": "Geek Byte 방문록",
-    "og:description": "행사장 태블릿에서 입장과 퇴장을 남기는 방문록",
+    "og:title": "Geek Byte 출석부",
+    "og:description": "겨울 워크숍 출입과 식사 수령을 위한 전자 출석부",
     "og:url": root,
     "og:image": `${root}icon-512.png`,
   };

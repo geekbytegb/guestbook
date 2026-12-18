@@ -10,11 +10,13 @@
 
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { workshop } from "./workshop.mjs";
 import { loadScript } from "./fake-google.mjs";
 
 const port = Number(process.argv[2]) || 8787;
-const sheet = loadScript();
-const code = sheet.issueKey();
+const isWorkshop = process.argv.includes("--workshop");
+const sheet = isWorkshop ? workshop() : loadScript();
+const code = isWorkshop ? "" : sheet.issueKey();
 /** 302 로 넘겨 준 뒤 한 번 읽어 갈 대답. */
 const answers = new Map();
 const CORS = {
@@ -23,7 +25,7 @@ const CORS = {
 };
 
 function tableText() {
-  const table = sheet.book.getSheetByName("방문록");
+  const table = sheet.book.getSheetByName(isWorkshop ? "출석부" : "방문록");
   const rows = [table.getRange(1, 1, 1, 9).getValues()[0], ...table.rows(9)];
   return rows
     .map((row) =>
@@ -39,7 +41,7 @@ function tableText() {
 }
 
 createServer((request, response) => {
-  const url = new URL(request.url, `http://localhost:${port}`);
+  const url = new URL(request.url, `http://127.0.0.1:${port}`);
   if (request.method === "POST" && url.pathname === "/macros/s/dev/exec") {
     const chunks = [];
     request.on("data", (chunk) => chunks.push(chunk));
@@ -76,9 +78,17 @@ createServer((request, response) => {
   // Apps Script 는 사전 확인 요청(OPTIONS)에 답하지 않는다. 여기서도 받지 않는다.
   response.writeHead(405, CORS);
   response.end();
-}).listen(port, () => {
-  console.log(`시트 주소  http://localhost:${port}/macros/s/dev/exec`);
-  console.log(`표 보기    http://localhost:${port}/table`);
+}).listen(port, "127.0.0.1", () => {
+  console.log(`시트 주소  http://127.0.0.1:${port}/macros/s/dev/exec`);
+  if (isWorkshop) {
+    console.log(
+      "로컬 시험용 키오스크 및 관리자 비밀번호",
+      sheet.properties.get("KIOSK_PASSWORD"),
+      sheet.properties.get("ADMIN_PASSWORD"),
+    );
+    return;
+  }
+  console.log(`표 보기    http://127.0.0.1:${port}/table`);
   console.log(
     `연결 키    ${sheet.script.codeLines(code).join("\n           ")}`,
   );

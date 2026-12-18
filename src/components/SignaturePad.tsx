@@ -324,7 +324,7 @@ export default function SignaturePad({ ref, onChange }: Props) {
         {strokeCount === 0 && (
           <p className="pad-hint">
             <Icon name="pen" size={30} />
-            손가락이나 펜으로 자유롭게 남겨 주세요
+            손가락이나 펜으로 서명해 주세요
           </p>
         )}
       </div>

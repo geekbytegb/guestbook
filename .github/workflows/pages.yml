@@ -62,8 +62,8 @@ jobs:
         env:
           # 태블릿 연결(입구·출구)에 쓰는 구글 시트의 웹 앱 주소. 저장소에는 적지 않고
           # Settings → Secrets and variables → Actions → Variables 에 넣는다.
-          # 비워 두면 연결 기능 없이(어디와도 통신하지 않는 앱으로) 빌드된다.
-          VITE_SHEET_ENDPOINT: ${{ vars.VITE_SHEET_ENDPOINT }}
+          # 워크숍 전용 시트. 기존 방문록 주소는 바꾸지 않는다.
+          VITE_SHEET_ENDPOINT: ${{ vars.VITE_WORKSHOP_ENDPOINT }}
           # 배포 주소. 메신저에 주소를 붙여 넣었을 때의 미리보기에 쓴다.
           # 다른 주소(자체 도메인)로 배포하면 Variables 에 SITE_URL 을 넣는다.
           SITE_URL: ${{ vars.SITE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}

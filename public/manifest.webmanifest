@@ -1,7 +1,7 @@
 {
-  "name": "Geek Byte 방문록",
-  "short_name": "GB 방문록",
-  "description": "Geek Byte 태블릿 방문록",
+  "name": "Geek Byte 출석부",
+  "short_name": "GB 출석부",
+  "description": "Geek Byte 태블릿 출석부",
   "lang": "ko",
   "id": "./",
   "start_url": "./",

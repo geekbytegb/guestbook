@@ -2,12 +2,10 @@
 import "./polyfills.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import App from "./App.tsx";
+import App from "./Workshop.tsx";
 import "./styles/base.css";
 import "./styles/components.css";
-import "./styles/screens.css";
-import "./styles/checkinout.css";
-import "./styles/admin.css";
+import "./styles/workshop.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
