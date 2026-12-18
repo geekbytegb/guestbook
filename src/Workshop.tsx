@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ConfirmDialog from "./components/ConfirmDialog.tsx";
+import { ReasonGate, type Choice } from "./Reason.tsx";
 import Icon from "./components/Icon.tsx";
 import Snowfall from "./components/Snowfall.tsx";
 import SignaturePad, {
@@ -17,6 +18,7 @@ import {
   time,
   transitions,
   type Action,
+  type Hours,
   type Meal,
   type Person,
   type Reply,
@@ -76,11 +78,8 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const [message, setMessage] = useState("");
   const [offline, setOffline] = useState(false);
   const [person, setPerson] = useState("");
-  const [signing, setSigning] = useState<{
-    action: Action;
-    key: string;
-    last: number;
-  }>();
+  const [signing, setSigning] = useState<Choice>();
+  const [clearing, setClearing] = useState<string[]>();
   const [done, setDone] = useState<{ label: string; key: string }>();
   const [confirm, setConfirm] = useState(false);
   const [record, setRecord] = useState<Signed>();
@@ -102,6 +101,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setFilter("전체");
     setDone(undefined);
     setConfirm(false);
+    setClearing(undefined);
     setRecord(undefined);
     setCancelled(false);
     setRetry(false);
@@ -123,7 +123,9 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   useIdle(admin && !busy, 180000, exit);
   useIdle(
     !admin && !busy && !!(person || query || filter !== "전체"),
-    90000,
+    signing && ["enter", "exit", "leave"].includes(signing.action)
+      ? 215000
+      : 90000,
     home,
   );
   useAppUpdate(!admin && !person && !busy && !query && !password);
@@ -145,7 +147,13 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         return;
       }
       if (res.people && res.open)
-        setView({ people: res.people, open: res.open, events: res.events });
+        setView({
+          people: res.people,
+          open: res.open,
+          events: res.events,
+          schedule: res.schedule,
+          testing: res.testing,
+        });
     },
     [admin, home],
   );
@@ -186,6 +194,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     if (id !== version.current) return;
     setBusy(false);
     setConfirm(false);
+    setClearing(undefined);
     accept(res);
     if (!res.ok) {
       if (op === "sign")
@@ -195,7 +204,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         setImage("");
       }
       if (
-        ["received", "stale", "closed", "unregistered"].includes(
+        ["received", "stale", "closed", "unregistered", "qrRequired"].includes(
           res.error || "",
         )
       )
@@ -209,6 +218,9 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       setToken(res.token);
       setPassword("");
     }
+    if (op === "clearTests") setMessage("테스트 데이터만 삭제했습니다.");
+    if (op === "configure" && "schedule" in body)
+      setMessage("워크숍 시각을 저장했습니다.");
     if (op === "delete") {
       setRecord(undefined);
       setImage("");
@@ -328,13 +340,19 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     if (!current) return;
     setMessage("");
     setRetry(false);
-    setSigning({ action, key: requestId(), last: current.last });
+    setSigning({
+      action,
+      key: requestId(),
+      last: current.last,
+      testing: view?.testing,
+    });
   }
   const header = (
     <header className="ws-bar">
       <img src="./logo-mark.png" alt="" />
       <strong>Geek Byte</strong>
       <span>{admin ? "관리자" : "겨울 워크숍"}</span>
+      {view.testing && <b className="ws-testing">테스트</b>}
       <Clock />
       {admin ? (
         <button className={ghost} disabled={busy} onClick={exit}>
@@ -397,8 +415,19 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       </button>
     </div>
   );
+  const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
+      {clearing && admin && (
+        <ConfirmDialog
+          title={"테스트 기록 " + clearing.length + "건을 삭제할까요?"}
+          message="12월 20일 오전 9시 이전의 출입·수령 기록, 서명 이미지와 사유를 지웁니다. 명단, 식사 신청, 운영 설정과 실제 기록은 유지됩니다. 삭제 후에는 복구할 수 없습니다."
+          confirmLabel="테스트 기록 삭제"
+          busy={busy}
+          onCancel={() => setClearing(undefined)}
+          onConfirm={() => send("clearTests", { keys: clearing })}
+        />
+      )}
       {confirm && (
         <ConfirmDialog
           title={
@@ -445,7 +474,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       {admin ? (
         <section>
           <div className="ws-title">
-            <h1>{history ? "서명 기록" : "식사 관리"}</h1>
+            <h1>{history ? "서명 기록" : "운영 관리"}</h1>
             <button
               className={ghost}
               disabled={busy}
@@ -456,7 +485,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
               }}
             >
               <Icon name="book" size={18} />
-              {history ? "식사 관리" : "서명 기록"}
+              {history ? "운영 관리" : "서명 기록"}
             </button>
           </div>
           {notice}
@@ -473,6 +502,9 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                   .replace("T", " ")}{" "}
                 (한국 시간)
               </p>
+              {record.reason && (
+                <p className="ws-reason-text">사유 · {record.reason}</p>
+              )}
               <img className="ws-image" src={image} alt="저장된 서명" />
               <div className="ws-file-actions">
                 <a
@@ -513,6 +545,26 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
             </div>
           ) : (
             <>
+              {!history && view.schedule && (
+                <Schedule
+                  key={view.schedule.start + view.schedule.end}
+                  hours={view.schedule}
+                  busy={busy}
+                  save={(schedule) => send("configure", { schedule })}
+                />
+              )}
+              {(view.testing || testKeys.length > 0) && (
+                <div className="ws-tests">
+                  <p>12월 20일 오전 9시 이전 기록은 테스트로 분류됩니다.</p>
+                  <button
+                    className={ghost}
+                    disabled={busy || !testKeys.length}
+                    onClick={() => setClearing(testKeys)}
+                  >
+                    테스트 데이터 지우기 ({testKeys.length}건)
+                  </button>
+                </div>
+              )}
               {!history && (
                 <div className="ws-pair">
                   {meals.map((m) => (
@@ -565,7 +617,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                             {time(e.at)}
                           </span>
                           <b>{people.find((p) => p.id === e.id)?.name}</b>
-                          {actions[e.action]}
+                          <span>
+                            {e.test ? "[테스트] " : ""}
+                            {actions[e.action]}
+                            {e.reason ? " · 사유 있음" : ""}
+                          </span>
                           <span>
                             {busy && record?.key === e.key
                               ? "여는 중…"
@@ -670,6 +726,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
               </div>
             </fieldset>
           </section>
+          {current && <div className="station-shade" aria-hidden="true" />}
           <aside
             className={"station" + (current ? " active" : "")}
             aria-label="서명 안내"
@@ -729,14 +786,22 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                 </p>
                 {notice}
                 {signing ? (
-                  <Sign
+                  <ReasonGate
                     key={signing.key}
-                    busy={busy}
-                    label={retry ? "다시 시도" : actions[signing.action]}
-                    submit={(png) =>
-                      send("sign", { ...signing, id: current.id, png })
-                    }
-                  />
+                    id={current.id}
+                    choice={signing}
+                    token={token}
+                    restart={() => select(signing.action)}
+                  >
+                    <Sign
+                      key={signing.key}
+                      busy={busy}
+                      label={retry ? "다시 시도" : actions[signing.action]}
+                      submit={(png) =>
+                        send("sign", { ...signing, id: current.id, png })
+                      }
+                    />
+                  </ReasonGate>
                 ) : (
                   <>
                     <h3>출입 기록</h3>
@@ -782,6 +847,60 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         </div>
       )}
     </main>
+  );
+}
+
+function Schedule({
+  hours,
+  busy,
+  save,
+}: {
+  hours: Hours;
+  busy: boolean;
+  save: (hours: Hours) => void;
+}) {
+  const [start, setStart] = useState(hours.start);
+  const [end, setEnd] = useState(hours.end);
+  return (
+    <form
+      className="ws-hours"
+      onSubmit={(e) => {
+        e.preventDefault();
+        save({ start, end });
+      }}
+    >
+      <div>
+        <strong>12월 20일 · 한국 시간</strong>
+        <p>
+          입장과 퇴장은 각각 시작과 종료 전후 10분을 넘기면 QR로 사유를
+          받습니다. 외출 시에는 항상 필요합니다.
+        </p>
+      </div>
+      <label>
+        시작
+        <input
+          type="time"
+          required
+          value={start}
+          onChange={(e) => setStart(e.target.value)}
+        />
+      </label>
+      <label>
+        종료
+        <input
+          type="time"
+          required
+          value={end}
+          onChange={(e) => setEnd(e.target.value)}
+        />
+      </label>
+      <button
+        className={light}
+        disabled={busy || (hours.start === start && hours.end === end)}
+      >
+        시간 저장
+      </button>
+    </form>
   );
 }
 

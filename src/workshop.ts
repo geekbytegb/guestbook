@@ -29,8 +29,13 @@ export interface Signed {
   key: string;
   action: Action;
   at: number;
+  reason?: string;
+  test: boolean;
 }
+export type Hours = { start: string; end: string };
 export interface View {
+  schedule?: Hours;
+  testing?: boolean;
   open: Record<Meal, boolean>;
   people: Person[];
   events?: Signed[];
@@ -40,6 +45,10 @@ export type Reply = Partial<View> & {
   token?: string;
   error?: string;
   png?: string;
+  ready?: boolean;
+  label?: string;
+  seconds?: number;
+  code?: string;
 };
 export const transitions: Record<Person["status"], Action[]> = {
   미입장: ["enter"],
@@ -48,6 +57,14 @@ export const transitions: Record<Person["status"], Action[]> = {
   퇴장: ["enter"],
 };
 export const errors: Record<string, string> = {
+  qrExpired:
+    "QR 코드가 만료되었거나 취소되었습니다. 키오스크에서 다시 선택해 주세요.",
+  qrRequired:
+    "사유가 필요합니다. 항목을 다시 선택하고 QR 코드를 스캔해 주세요.",
+  qrUsed: "이미 제출한 사유입니다. 키오스크에서 서명을 확인해 주세요.",
+  blank: "사유를 1~150자로 입력해 주세요.",
+  hours: "시작과 종료 시각을 순서대로 설정해 주세요.",
+  changed: "테스트 기록이 바뀌었습니다. 건수를 확인하고 다시 시도해 주세요.",
   limited: "잠시 후 다시 시도해 주세요. 비밀번호를 여러 번 잘못 입력했습니다.",
   password: "비밀번호가 일치하지 않습니다.",
   expired: "인증이 만료되었습니다. 다시 로그인해 주세요.",
@@ -89,12 +106,36 @@ export async function request(
     if (
       typeof data?.ok !== "boolean" ||
       (data.ok &&
-        op !== "logout" &&
-        op !== "signature" &&
+        ![
+          "logout",
+          "signature",
+          "prepare",
+          "reasonStatus",
+          "cancelReason",
+        ].includes(op) &&
         (!Array.isArray(data.people) || !data.open))
     )
       throw Error();
     return data;
+  } catch {
+    return { ok: false, error: "network" };
+  }
+}
+
+export async function phoneRequest(
+  code: string,
+  reason?: string,
+): Promise<Reply> {
+  if (!/^[a-f0-9]{32}$/.test(code)) return { ok: false, error: "qrExpired" };
+  try {
+    return (await post(
+      JSON.stringify({
+        v: 2,
+        op: reason === undefined ? "checkReason" : "reason",
+        code,
+        reason,
+      }),
+    )) as Reply;
   } catch {
     return { ok: false, error: "network" };
   }

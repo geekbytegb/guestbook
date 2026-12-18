@@ -3,6 +3,7 @@ import "./polyfills.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./Workshop.tsx";
+import { ReasonForm } from "./Reason.tsx";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/workshop.css";
@@ -10,7 +11,11 @@ import "./styles/kiosk.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    {location.hash.startsWith("#reason=") ? (
+      <ReasonForm code={location.hash.slice(8)} />
+    ) : (
+      <App />
+    )}
   </StrictMode>,
 );
 

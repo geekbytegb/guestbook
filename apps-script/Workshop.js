@@ -27,6 +27,8 @@ const SHEET = "출석부",
   LOG = "서명 기록";
 const CHUNK = 44000,
   PARTS = 16;
+const TEST_END = Date.parse("2026-12-20T09:00:00+09:00");
+const DEFAULT_HOURS = { start: "11:00", end: "20:00" };
 const props = () => PropertiesService.getScriptProperties();
 const fail = (error) => ({ ok: false, error });
 
@@ -177,37 +179,152 @@ function authorize(req, admin) {
   return { ok: true };
 }
 
+// 한국 시간, 화면에 표시하는 분 단위로 양쪽 10분을 포함한다.
+function reasonLabel(action, schedule, now) {
+  if (action === "leave") return "외출";
+  if (!schedule || !["enter", "exit"].includes(action)) return "";
+  const target = action === "enter" ? schedule.start : schedule.end;
+  const gap =
+    Math.floor(now / 60000) -
+    Date.parse("2026-12-20T" + target + ":00+09:00") / 60000;
+  if (Math.abs(gap) <= 10) return "";
+  return (gap < 0 ? "이른 " : "늦은 ") + LABEL[action];
+}
+
+function ticketCode(req) {
+  return digest(
+    JSON.stringify([
+      "reason",
+      req.token,
+      req.key,
+      req.id,
+      req.action,
+      req.last,
+      req.testing,
+    ]),
+  ).slice(0, 32);
+}
+function ticket(code) {
+  const raw = CacheService.getScriptCache().get("qr:" + code);
+  const item = raw && JSON.parse(raw);
+  return item && item.until > Date.now() ? item : null;
+}
+function phone(req) {
+  if (typeof req.code !== "string" || !/^[a-f0-9]{32}$/.test(req.code))
+    return fail("qrExpired");
+  const item = ticket(req.code);
+  if (!item) return fail("qrExpired");
+  if (item.reason) return fail("qrUsed");
+  if (req.op === "checkReason") return { ok: true, label: item.label };
+  const reason =
+    typeof req.reason === "string"
+      ? req.reason.replace(/\s+/g, " ").trim()
+      : "";
+  if (
+    !reason ||
+    reason.length > 150 ||
+    Array.from(reason).some(
+      (c) => c.charCodeAt(0) < 32 || c.charCodeAt(0) === 127,
+    )
+  )
+    return fail("blank");
+  // 사유는 최종 서명까지 임시 보관한다. 휴대폰에는 출석부를 반환하지 않는다.
+  CacheService.getScriptCache().put(
+    "qr:" + req.code,
+    JSON.stringify({ ...item, reason, until: Date.now() + 180000 }),
+    180,
+  );
+  return { ok: true };
+}
+function prepare(req, data) {
+  const code = ticketCode(req);
+  const cache = CacheService.getScriptCache();
+  if (req.op === "cancelReason") {
+    cache.remove("qr:" + code);
+    return { ok: true };
+  }
+  let item = ticket(code);
+  if (req.op === "prepare") {
+    const person = data.people.find((p) => p.id === req.id);
+    if (
+      !person ||
+      !ALLOW[person.status].includes(req.action) ||
+      person.last !== req.last ||
+      typeof req.key !== "string" ||
+      !/^[a-f0-9]{32}$/.test(req.key)
+    )
+      return fail("stale");
+    const label = reasonLabel(req.action, data.schedule, Date.now());
+    if (!label) return { ok: true, ready: true };
+    if (!item) {
+      item = { label, until: Date.now() + 180000 };
+      cache.put("qr:" + code, JSON.stringify(item), 180);
+    }
+  }
+  if (!item) return fail("qrExpired");
+  return {
+    ok: true,
+    code,
+    label: item.label,
+    ready: !!item.reason,
+    seconds: Math.ceil((item.until - Date.now()) / 1000),
+  };
+}
+
 function handle(req) {
-  if (!req || req.v !== 2 || !["kiosk", "admin"].includes(req.role))
-    return fail("invalid");
+  if (!req || req.v !== 2) return fail("invalid");
   const admin = req.role === "admin";
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return fail("busy");
   try {
     if (!props().getProperty("WORKSHOP_READY")) return fail("setup");
+    if (["reason", "checkReason"].includes(req.op)) return phone(req);
+    if (!["kiosk", "admin"].includes(req.role)) return fail("invalid");
     const auth = authorize(req, admin);
     if (!auth.ok || req.op === "logout") return auth;
-    if (!admin && !["login", "read", "sign", "undo"].includes(req.op))
+    if (!admin && ["reasonStatus", "cancelReason"].includes(req.op))
+      return prepare(req);
+    if (
+      !admin &&
+      !["login", "read", "sign", "undo", "prepare"].includes(req.op)
+    )
       return fail("denied");
     const cache = CacheService.getScriptCache(),
-      key = "kiosk-v2";
+      key = "kiosk-v3-" + (Date.now() < TEST_END);
     if (req.op === "read" && !admin) {
       const cached = cache.get(key);
       if (cached) return JSON.parse(cached);
     }
     const data = readBook();
+    if (!data.testing && !props().getProperty("LIVE_SUMMARY_READY")) {
+      summary(data);
+      SpreadsheetApp.flush();
+      props().setProperty("LIVE_SUMMARY_READY", "1");
+    }
+    if (req.op === "prepare") return prepare(req, data);
     if (req.op === "signature") {
       const event = data.events.find((e) => e.key === req.key);
       if (!event) return fail("missing");
       return { ok: true, png: original(data.log, event.row) };
     }
     if (
-      !["read", "login", "configure", "sign", "undo", "delete"].includes(req.op)
+      ![
+        "read",
+        "login",
+        "configure",
+        "sign",
+        "undo",
+        "delete",
+        "clearTests",
+      ].includes(req.op)
     )
       return fail("invalid");
-    if (req.op === "delete" || req.op === "undo") {
+    if (["delete", "undo", "clearTests"].includes(req.op)) {
       cache.remove(key);
-      const error = removeSignature(data, req, admin);
+      const error =
+        req.op === "clearTests"
+          ? clearTests(data, req)
+          : removeSignature(data, req, admin);
       if (error) return { ...fail(error), ...snapshot(data, admin) };
       const updated = readBook();
       summary(updated);
@@ -230,8 +347,14 @@ function handle(req) {
 }
 
 function snapshot(data, admin) {
-  const { people, open, events } = data;
-  return admin ? { people, open, events } : { people, open };
+  const { people, open, events, schedule, log } = data;
+  const view = { people, open, schedule, testing: data.testing };
+  if (!admin) return view;
+  if (events.length) {
+    const reasons = log.getRange(2, 26, events.length, 1).getValues();
+    for (const e of events) e.reason = reasons[e.row - 2][0];
+  }
+  return { ...view, events };
 }
 
 function readBook() {
@@ -268,15 +391,20 @@ function readBook() {
             key,
             action,
             at,
+            test: at < TEST_END,
             row: i + 2,
           }));
   events.sort((a, b) => a.at - b.at || a.row - b.row);
-  for (const e of events) apply(byId.get(e.id), e);
+  const testing = Date.now() < TEST_END;
+  for (const e of events) if (e.test === testing) apply(byId.get(e.id), e);
   const open = {
     lunch: props().getProperty("lunch") === "on",
     dinner: props().getProperty("dinner") === "on",
   };
-  return { list, log, people, events, open };
+  const schedule =
+    JSON.parse(props().getProperty("WORKSHOP_HOURS") || "null") ||
+    DEFAULT_HOURS;
+  return { list, log, people, events, open, schedule, testing };
 }
 
 function apply(person, event) {
@@ -306,7 +434,17 @@ function summary({ list, people }) {
     );
 }
 
-function configure({ list, open, people }, req) {
+function configure(data, req) {
+  const { list, open, people } = data;
+  if (req.schedule !== undefined) {
+    const { start, end } = req.schedule || {};
+    const valid = (s) =>
+      typeof s === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+    if (!valid(start) || !valid(end) || start >= end) return "hours";
+    data.schedule = { start, end };
+    props().setProperty("WORKSHOP_HOURS", JSON.stringify(data.schedule));
+    return;
+  }
   const { meal, value, id } = req;
   if (!MEALS.includes(meal) || typeof value !== "boolean") return "invalid";
   if (id === undefined) {
@@ -323,7 +461,7 @@ function configure({ list, open, people }, req) {
   }
 }
 
-function sign({ log, people, events, open }, req) {
+function sign({ log, people, events, open, schedule, testing }, req) {
   const { id, key, action, png } = req;
   const p = people.find((person) => person.id === id);
   if (!p || typeof key !== "string" || !/^[a-f0-9]{32}$/.test(key))
@@ -347,6 +485,14 @@ function sign({ log, people, events, open }, req) {
     return "signature";
   const at = Date.now(),
     row = log.getLastRow() + 1;
+  if (
+    at < TEST_END !== testing ||
+    (req.testing !== undefined && req.testing !== testing)
+  )
+    return "stale";
+  const code = ticketCode(req);
+  const item = ticket(code);
+  if (reasonLabel(action, schedule, at) && !item?.reason) return "qrRequired";
   const values = [
     stamp(at),
     "'" + p.name,
@@ -360,13 +506,27 @@ function sign({ log, people, events, open }, req) {
   ];
   for (let i = 0; i < png.length; i += CHUNK)
     values.push("'" + png.slice(i, i + CHUNK));
+  if (item?.reason) {
+    if (!log.getRange(1, 26).getValues()[0][0]) {
+      log
+        .getRange(1, 26)
+        .setValues([["사유"]])
+        .setBackground("#20365e")
+        .setFontColor("#ffffff")
+        .setFontWeight("bold");
+      log.setColumnWidth(26, 320);
+    }
+    while (values.length < 25) values.push("");
+    values.push("'" + item.reason);
+  }
   if (row > log.getMaxRows()) log.insertRowsAfter(log.getMaxRows(), 100);
   // 한 행에 동작과 서명을 함께 쓰고 성공한 뒤에만 수령 상태를 알린다.
   log.getRange(row, 1, 1, values.length).setValues([values]);
   SpreadsheetApp.flush();
+  if (item) CacheService.getScriptCache().remove("qr:" + code);
   CacheService.getScriptCache().put("undo:" + key, digest(req.token), 60);
   preview(log, row, key, png);
-  const event = { id, key, action, at, row };
+  const event = { id, key, action, at, row, test: testing };
   events.push(event);
   apply(p, event);
 }
@@ -417,6 +577,25 @@ function refreshPreviews() {
   }
 }
 
+function clearTests({ log, events }, req) {
+  const tests = events.filter((e) => e.test);
+  if (
+    !tests.length ||
+    JSON.stringify(req.keys) !== JSON.stringify(tests.map((e) => e.key))
+  )
+    return "changed";
+  const titles = new Set(tests.map((e) => "GB:" + e.key));
+  for (const image of log.getImages())
+    if (titles.has(image.getAltTextTitle())) image.remove();
+  const cache = CacheService.getScriptCache();
+  for (const e of tests.sort((a, b) => b.row - a.row)) {
+    log.deleteRow(e.row);
+    cache.remove("undo:" + e.key);
+    cache.put("removed:" + e.key, "1", 21600);
+  }
+  SpreadsheetApp.flush();
+}
+
 function removeSignature({ log, events }, req, admin) {
   const cache = CacheService.getScriptCache();
   const event = events.find((e) => e.key === req.key);
@@ -437,6 +616,7 @@ function removeSignature({ log, events }, req, admin) {
     for (const other of events) {
       if (
         other.id !== event.id ||
+        other.test !== event.test ||
         other === event ||
         MEALS.includes(other.action)
       )

@@ -2,9 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { workshop } from "./support/workshop.mjs";
 import { randomBytes } from "node:crypto";
+import vm from "node:vm";
 const png = "data:image/png;base64,iVBORw0KGgo" + "a".repeat(120000);
 function setup() {
   const sheet = workshop();
+  vm.runInContext(
+    'Date.now=()=>Date.parse("2026-12-18T11:00:00+09:00")',
+    sheet.script,
+  );
   function api(role) {
     const password = sheet.properties.get(role.toUpperCase() + "_PASSWORD");
     const { token } = sheet.call({ v: 2, op: "login", role, password });
@@ -14,15 +19,21 @@ function setup() {
   }
   const kiosk = api("kiosk"),
     admin = api("admin");
-  const sign = (action, last = 0, extra = {}) =>
-    kiosk("sign", {
+  const sign = (action, last = 0, extra = {}) => {
+    const args = {
       id: "P01",
       png,
       action,
       last,
       key: randomBytes(16).toString("hex"),
       ...extra,
-    });
+    };
+    if (["enter", "leave", "exit"].includes(action)) {
+      const { code } = kiosk("prepare", args);
+      if (code) sheet.call({ v: 2, op: "reason", code, reason: "테스트 사유" });
+    }
+    return kiosk("sign", args);
+  };
   return { sheet, kiosk, admin, sign, api };
 }
 test("관리자와 키오스크 권한 분리, 세션 복원 및 비밀번호 교체", () => {
@@ -48,6 +59,128 @@ test("관리자와 키오스크 권한 분리, 세션 복원 및 비밀번호 �
   assert.equal(admin().error, "expired");
   sheet.properties.set("KIOSK_PASSWORD", "rotated");
   assert.equal(kiosk().error, "expired");
+});
+test("한국 시각 입퇴장 앞뒤 10분, 날짜 경계와 관리자 시간 설정", () => {
+  const { sheet, admin, kiosk } = setup();
+  const schedule = kiosk().schedule;
+  assert.deepEqual(schedule, { start: "11:00", end: "20:00" });
+  const label = (a, t) =>
+    sheet.script.reasonLabel(
+      a,
+      schedule,
+      Date.parse("2026-12-20T" + t + ":00+09:00"),
+    );
+  for (const [action, times] of [
+    ["enter", ["10:49", "10:50", "11:10", "11:11"]],
+    ["exit", ["19:49", "19:50", "20:10", "20:11"]],
+  ]) {
+    assert.deepEqual(
+      times.map((t) => !!label(action, t)),
+      [true, false, false, true],
+    );
+  }
+  assert.equal(label("back", "15:00"), "");
+  assert.equal(label("leave", "11:00"), "외출");
+  assert.equal(
+    sheet.script.reasonLabel(
+      "enter",
+      schedule,
+      Date.parse("2026-12-19T11:00:00+09:00"),
+    ),
+    "이른 입장",
+  );
+  assert.equal(
+    admin("configure", { schedule: { start: "23:00", end: "10:00" } }).error,
+    "hours",
+  );
+  assert.ok(
+    admin("configure", { schedule: { start: "12:00", end: "19:00" } }).ok,
+  );
+  assert.equal(kiosk().schedule.start, "12:00");
+});
+test("QR 단일 제출, 기기와 동작 제한, 만료·취소, 사유와 원본 서명 분리", () => {
+  const { sheet, admin, kiosk, api } = setup();
+  vm.runInContext(
+    'Date.now=()=>Date.parse("2026-12-18T11:00:00+09:00")',
+    sheet.script,
+  );
+  const args = { action: "enter", id: "P01", key: "a".repeat(32), last: 0 };
+  const { code } = kiosk("prepare", args);
+  const submit = (reason) => sheet.call({ v: 2, op: "reason", code, reason });
+  assert.deepEqual(sheet.call({ v: 2, op: "checkReason", code }), {
+    ok: true,
+    label: "이른 입장",
+  });
+  assert.equal(
+    kiosk("sign", { ...args, png, reason: "직접" }).error,
+    "qrRequired",
+  );
+  assert.equal(submit("   ").error, "blank");
+  assert.equal(submit("a".repeat(151)).error, "blank");
+  assert.deepEqual(submit("=1+2"), { ok: true });
+  assert.equal(submit("바꿈").error, "qrUsed");
+  assert.equal(api("kiosk")("sign", { ...args, png }).error, "qrRequired");
+  assert.equal(
+    kiosk("reasonStatus", { ...args, action: "exit" }).error,
+    "qrExpired",
+  );
+  assert.equal(kiosk("reasonStatus", args).ready, true);
+  const signed = kiosk("sign", { ...args, png });
+  assert.equal(signed.ok, true);
+  assert.equal(JSON.stringify(signed).includes("=1+2"), false);
+  assert.equal(submit("바꿈").error, "qrExpired");
+  assert.equal(admin().events[0].reason, "=1+2");
+  assert.equal(admin("signature", args).png, png);
+  assert.equal(sheet.book.formulas.length, 0);
+  const leave = {
+    ...args,
+    key: "b".repeat(32),
+    action: "leave",
+    last: signed.people[0].last,
+  };
+  const qr = kiosk("prepare", leave);
+  assert.ok(kiosk("cancelReason", leave).ok);
+  assert.equal(
+    sheet.call({ v: 2, op: "reason", code: qr.code, reason: "개인" }).error,
+    "qrExpired",
+  );
+  const fresh = kiosk("prepare", { ...leave, key: "c".repeat(32) });
+  vm.runInContext(
+    'Date.now=()=>Date.parse("2026-12-18T11:03:01+09:00")',
+    sheet.script,
+  );
+  assert.equal(
+    sheet.call({ v: 2, op: "reason", code: fresh.code, reason: "개인" }).error,
+    "qrExpired",
+  );
+});
+test("오전 9시부터 테스트와 실사용 분리, 관리자 일괄 삭제 범위 보호", () => {
+  const { sheet, api } = setup();
+  const clock = (t) =>
+    vm.runInContext(
+      'Date.now=()=>Date.parse("2026-12-20T' + t + '+09:00")',
+      sheet.script,
+    );
+  clock("08:59:59");
+  const a = api("admin"),
+    k = api("kiosk");
+  a("configure", { meal: "lunch", id: "P01", value: true });
+  a("configure", { meal: "lunch", value: true });
+  const meal = { id: "P01", action: "lunch", key: "a".repeat(32), png };
+  assert.ok(k("sign", meal).ok);
+  assert.equal(k("clearTests", { keys: [meal.key] }).error, "denied");
+  clock("09:00:00");
+  assert.equal(k().people[0].received.lunch, 0);
+  assert.equal(k().testing, false);
+  assert.ok(k("sign", { ...meal, key: "b".repeat(32) }).ok);
+  assert.equal(a("clearTests", { keys: [] }).error, "changed");
+  const result = a("clearTests", { keys: [meal.key] });
+  assert.equal(result.events.length, 1);
+  assert.equal(result.events[0].test, false);
+  assert.ok(result.people[0].received.lunch);
+  assert.ok(result.people[0].applied.lunch);
+  assert.ok(result.open.lunch);
+  assert.equal(sheet.book.getSheetByName("서명 기록").images.length, 1);
 });
 test("입장, 외출, 복귀, 퇴장, 재입장과 서명 보존", () => {
   const { admin, sign, sheet } = setup();

@@ -8,6 +8,7 @@ import {
   type Ref,
 } from "react";
 import Icon from "./Icon.tsx";
+import { fitInk } from "../fitInk.ts";
 
 export interface SignaturePadHandle {
   /** 손글씨를 PNG(data URL)로 내보낸다. 아무것도 그리지 않았으면 null. */
@@ -174,10 +175,13 @@ export default function SignaturePad({ ref, onChange }: Props) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const resize = () => {
+      if (!canvas.clientWidth || !canvas.clientHeight) return;
       const dpr = window.devicePixelRatio || 1;
       const width = Math.round(canvas.clientWidth * dpr);
       const height = Math.round(canvas.clientHeight * dpr);
       if (canvas.width !== width || canvas.height !== height) {
+        activeRef.current = null;
+        fitInk(strokesRef.current, canvas.clientHeight / canvas.clientWidth);
         canvas.width = width;
         canvas.height = height;
       }
@@ -209,7 +213,7 @@ export default function SignaturePad({ ref, onChange }: Props) {
           }
         }
         top = Math.max(0, top - EXPORT_MARGIN);
-        bottom = Math.min(ratio, bottom + EXPORT_MARGIN);
+        bottom += EXPORT_MARGIN;
         const height = Math.max(bottom - top, EXPORT_MIN_HEIGHT);
         // 최소 높이보다 작은 글씨는 가운데에 둔다.
         const offset = (height - (bottom - top)) / 2 - top;
