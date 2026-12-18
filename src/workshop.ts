@@ -63,10 +63,13 @@ export type Reply = Partial<View> & {
 export const transitions: Record<Person["status"], Action[]> = {
   미입장: ["enter"],
   "입장 중": ["leave", "exit"],
+  // 퇴장을 누르면 복귀를 먼저 안내한다.
   "외출 중": ["back", "exit"],
   퇴장: ["enter"],
 };
 export const errors: Record<string, string> = {
+  returnFirst:
+    "외출 중입니다. 먼저 복귀 서명을 완료한 뒤 퇴장을 선택해 주세요.",
   consent:
     "촬영·게시 안내를 다시 확인해 주세요. 팝업이 보이지 않으면 새로고침해 주세요.",
   qrExpired:

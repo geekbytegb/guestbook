@@ -91,6 +91,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const [offline, setOffline] = useState(false);
   const [person, setPerson] = useState("");
   const [signing, setSigning] = useState<Choice>();
+  const [returnFor, setReturnFor] = useState("");
   const [clearing, setClearing] = useState<string[]>();
   const [done, setDone] = useState<{ label: string; key: string }>();
   const [confirm, setConfirm] = useState(false);
@@ -109,6 +110,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const current = view?.people.find((p) => p.id === person);
   const home = useCallback(() => {
     setPerson("");
+    setReturnFor("");
     setMealNotice(undefined);
     setSigning(undefined);
     setQuery("");
@@ -143,6 +145,19 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     home,
   );
   useAppUpdate(!admin && !person && !busy && !query && !password);
+  // 다른 키오스크에서 외출 또는 복귀한 경우에도 현재 안내를 최신 상태로 맞춘다.
+  useEffect(() => {
+    if (!busy && signing?.action === "exit" && current?.status === "외출 중") {
+      setSigning(undefined);
+      setRetry(false);
+      setMessage("");
+      setReturnFor(current.id);
+    } else if (
+      returnFor &&
+      (current?.status !== "외출 중" || current.id !== returnFor)
+    )
+      setReturnFor("");
+  }, [current, signing, busy, returnFor]);
   // 다른 기기에서 배식을 닫거나 수령한 경우 진행 중인 식사 서명도 중지한다.
   useEffect(() => {
     if (!current || !view || busy || admin) return;
@@ -239,6 +254,12 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setClearing(undefined);
     accept(res);
     if (!res.ok) {
+      if (res.error === "returnFirst" && current && op === "sign") {
+        setSigning(undefined);
+        setRetry(false);
+        setReturnFor(current.id);
+        return;
+      }
       if (op === "sign")
         setRetry(res.error === "network" || res.error === "error");
       if (res.error === "missing" && op === "delete") {
@@ -407,6 +428,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setMealNotice(undefined);
     setMessage("");
     setRetry(false);
+    if (action === "exit" && current.status === "외출 중") {
+      setReturnFor(current.id);
+      return;
+    }
     if (action === "enter" && !view?.mediaNotice) {
       setMessage(errors.consent);
       void refresh();
@@ -491,6 +516,23 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   const testKeys = view.events?.filter((e) => e.test).map((e) => e.key) || [];
   return (
     <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
+      {current?.status === "외출 중" && returnFor === current.id && (
+        <ConfirmDialog
+          tone="neutral"
+          title="먼저 복귀 서명을 해 주세요"
+          message={
+            current.name +
+            " 님은 현재 외출 중입니다. 복귀 서명을 완료한 뒤 퇴장을 선택해 주세요."
+          }
+          cancelLabel="닫기"
+          confirmLabel="복귀 서명하기"
+          onCancel={() => setReturnFor("")}
+          onConfirm={() => {
+            setReturnFor("");
+            select("back");
+          }}
+        />
+      )}
       {current &&
         signing?.action === "enter" &&
         !signing.mediaConsent &&

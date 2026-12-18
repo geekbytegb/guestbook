@@ -234,6 +234,57 @@ test("기존 입장에 동의를 소급하지 않고 재입장 시에는 다시 
   assert.equal(history[1].mediaNotice, undefined);
   assert.ok(history[2].mediaNotice);
 });
+test("외출 중에는 두 기기 모두 퇴장 사유와 서명을 막고 복귀한 뒤에만 퇴장한다", () => {
+  const { sheet, admin, kiosk, sign, api } = setup();
+  const second = api("kiosk");
+  const entered = sign("enter").people[0];
+  const away = sign("leave", entered.last).people[0];
+  const exit = {
+    action: "exit",
+    id: away.id,
+    last: away.last,
+    key: randomBytes(16).toString("hex"),
+  };
+  for (const client of [kiosk, second]) {
+    assert.deepEqual(client("prepare", exit), {
+      ok: false,
+      error: "returnFirst",
+    });
+    assert.equal(client("sign", { ...exit, png }).error, "returnFirst");
+    assert.equal(client().people[0].status, "외출 중");
+  }
+  assert.equal(admin().events.length, 2);
+  assert.equal(sheet.book.getSheetByName("서명 기록").images.length, 2);
+  const returned = sign("back", away.last).people[0];
+  assert.equal(returned.status, "입장 중");
+  assert.ok(sign("exit", returned.last).ok);
+  assert.equal(second().people[0].status, "퇴장");
+  const history = admin().events;
+  assert.deepEqual(
+    history.map((e) => e.action),
+    ["enter", "leave", "back", "exit"],
+  );
+  assert.equal(admin("delete", history[2]).error, "dependent");
+  assert.equal(kiosk("undo", { key: history[2].key }).error, "dependent");
+});
+test("이전 버전에서 외출 직후 퇴장한 이력이 있어도 이후 재입장 취소가 가능하다", () => {
+  const { sheet, sign, kiosk } = setup();
+  const log = sheet.book.getSheetByName("서명 기록");
+  const start = Date.parse("2026-12-18T10:00:00+09:00");
+  log
+    .getRange(2, 6, 3, 4)
+    .setValues(
+      ["enter", "leave", "exit"].map((action, i) => [
+        "P01",
+        "old" + i,
+        action,
+        start + i,
+      ]),
+    );
+  const key = randomBytes(16).toString("hex");
+  assert.ok(sign("enter", start + 2, { key }).ok);
+  assert.equal(kiosk("undo", { key }).people[0].status, "퇴장");
+});
 test("입장, 외출, 복귀, 퇴장, 재입장과 서명 보존", () => {
   const { admin, sign, sheet } = setup();
   assert.equal(sign("enter", 0, { png: "" }).error, "signature");

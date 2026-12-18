@@ -21,7 +21,7 @@ const ALLOW = {
   미입장: ["enter"],
   퇴장: ["enter"],
   "입장 중": ["leave", "exit"],
-  "외출 중": ["back", "exit"],
+  "외출 중": ["back"],
 };
 const SHEET = "출석부",
   LOG = "서명 기록";
@@ -248,6 +248,8 @@ function prepare(req, data) {
   let item = ticket(code);
   if (req.op === "prepare") {
     const person = data.people.find((p) => p.id === req.id);
+    if (person?.status === "외출 중" && req.action === "exit")
+      return fail("returnFirst");
     if (
       !person ||
       !ALLOW[person.status].includes(req.action) ||
@@ -502,7 +504,8 @@ function sign({ log, people, events, open, schedule, testing }, req) {
     if (p.received[action]) return "received";
     if (!p.applied[action]) return "unregistered";
     if (!open[action]) return "closed";
-  } else if (!ALLOW[p.status].includes(action) || req.last !== p.last)
+  } else if (p.status === "외출 중" && action === "exit") return "returnFirst";
+  else if (!ALLOW[p.status].includes(action) || req.last !== p.last)
     return "stale";
   if (
     action === "enter" &&
@@ -665,16 +668,22 @@ function removeSignature({ log, events }, req, admin) {
     return "stale";
   if (!MEALS.includes(event.action)) {
     let status = "미입장";
+    let previous;
     for (const other of events) {
       if (
         other.id !== event.id ||
         other.test !== event.test ||
-        other === event ||
         MEALS.includes(other.action)
       )
         continue;
-      if (!ALLOW[status].includes(other.action)) return "dependent";
-      status = NEXT[other.action];
+      // 예전 버전의 외출 직후 퇴장은 보존하되, 복귀 삭제로 그 순서를 만들 수는 없다.
+      if (other !== event) {
+        const legacy = previous === "leave" && other.action === "exit";
+        if (!legacy && !ALLOW[status].includes(other.action))
+          return "dependent";
+        status = NEXT[other.action];
+      }
+      previous = other.action;
     }
   }
   // 행 번호는 요청에서 받지 않고 잠금 안에서 조회한 키로 결정한다.
