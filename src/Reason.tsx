@@ -1,8 +1,9 @@
-import { useState, useEffect, type ReactNode } from "react";
+import { useState, useEffect, useRef, type ReactNode } from "react";
+import Icon from "./components/Icon.tsx";
 import { QRCodeSVG } from "qrcode.react";
 import {
   request,
-  phoneRequest,
+  reasonRequest,
   errors,
   type Action,
   type Reply,
@@ -30,6 +31,8 @@ export function ReasonGate({
 }) {
   const [state, setState] = useState<Reply>();
   const [deadline, setDeadline] = useState(0);
+  const [direct, setDirect] = useState(false);
+  const finished = useRef(false);
   useEffect(() => {
     if (!["leave", "enter", "exit"].includes(choice.action)) return;
     let stopped = false;
@@ -37,13 +40,15 @@ export function ReasonGate({
     let issued = false;
     const body = { ...choice, id };
     async function check() {
+      if (finished.current) return;
       const res = await request(
         "kiosk",
         token,
         issued ? "reasonStatus" : "prepare",
         body,
       );
-      if (stopped) return;
+      // 직접 제출보다 늦게 도착한 대기 응답이 서명 화면을 덮지 않게 한다.
+      if (stopped || finished.current) return;
       if (!res.ok && issued && ["network", "busy"].includes(res.error || "")) {
         timer = window.setTimeout(check, 2000);
         return;
@@ -81,24 +86,47 @@ export function ReasonGate({
       {!state ? (
         <p>출입 시각을 확인하고 있습니다…</p>
       ) : state.ok && state.code ? (
-        <>
-          <strong>{state.label} 사유가 필요합니다</strong>
-          <p>휴대폰 카메라로 QR 코드를 찍어 주세요.</p>
-          <QRCodeSVG
-            value={url.href}
-            size={256}
-            marginSize={4}
-            level="M"
-            title="사유 작성용 일회용 QR 코드"
-          />
-          <Countdown until={deadline} />
-          <p>사유를 제출한 뒤 여기에서 서명해 주세요.</p>
-          {import.meta.env.DEV && (
-            <a href={url.href} target="_blank" rel="noreferrer">
-              휴대폰 화면 테스트
-            </a>
-          )}
-        </>
+        direct ? (
+          <>
+            <strong>{state.label} 사유 작성</strong>
+            <Countdown until={deadline} />
+            <ReasonInput
+              code={state.code}
+              back={() => setDirect(false)}
+              onFinish={(result) => {
+                finished.current = true;
+                if (result.ok || result.error === "qrUsed")
+                  setState({ ...state, ready: true });
+                else setState(result);
+              }}
+            />
+          </>
+        ) : (
+          <>
+            <strong>{state.label} 사유가 필요합니다</strong>
+            <p>휴대폰 카메라로 QR 코드를 찍어 주세요.</p>
+            <QRCodeSVG
+              value={url.href}
+              size={256}
+              marginSize={4}
+              level="M"
+              title="사유 작성용 일회용 QR 코드"
+            />
+            <Countdown until={deadline} />
+            <button
+              className="btn btn-ghost reason-direct"
+              onClick={() => setDirect(true)}
+            >
+              <Icon name="pen" size={18} />
+              키오스크에서 직접 작성
+            </button>
+            {import.meta.env.DEV && (
+              <a href={url.href} target="_blank" rel="noreferrer">
+                휴대폰 화면 테스트
+              </a>
+            )}
+          </>
+        )
       ) : (
         <>
           <p>{errors[state.error || ""] || errors.error}</p>
@@ -126,14 +154,13 @@ function Countdown({ until }: { until: number }) {
 }
 export function ReasonForm({ code }: { code: string }) {
   const [state, setState] = useState<Reply>();
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
+
   const [done, setDone] = useState(false);
-  const [error, setError] = useState("");
+
   useEffect(() => {
     window.__guestbookStarted?.();
     let active = true;
-    void phoneRequest(code).then((res) => {
+    void reasonRequest(code).then((res) => {
       if (active) setState(res);
     });
     return () => {
@@ -175,50 +202,80 @@ export function ReasonForm({ code }: { code: string }) {
                 관리자가 확인할 사유를 간단히 적어 주세요. 연락처 등 개인정보는
                 적지 마세요.
               </p>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (!text.trim() || busy) return;
-                  setBusy(true);
-                  setError("");
-                  const result = await phoneRequest(code, text.trim());
-                  setBusy(false);
-                  if (result.ok) {
-                    setText("");
-                    setDone(true);
-                  } else if (
-                    ["qrExpired", "qrUsed"].includes(result.error || "")
-                  )
-                    setState(result);
-                  else setError(errors[result.error || ""] || errors.error);
-                }}
-              >
-                <label htmlFor="reason">
-                  사유 <span>{text.length} / 150</span>
-                </label>
-                <textarea
-                  id="reason"
-                  maxLength={150}
-                  rows={4}
-                  autoComplete="off"
-                  required
-                  value={text}
-                  disabled={busy}
-                  onChange={(e) => setText(e.target.value)}
-                  placeholder="사유를 입력해 주세요"
-                />
-                {error && <p role="alert">{error}</p>}
-                <button
-                  className="btn btn-primary"
-                  disabled={busy || !text.trim()}
-                >
-                  {busy ? "제출 중…" : "사유 제출"}
-                </button>
-              </form>
+              <ReasonInput
+                code={code}
+                onFinish={(result) =>
+                  result.ok ? setDone(true) : setState(result)
+                }
+              />
             </>
           )}
         </section>
       </main>
     </div>
+  );
+}
+
+function ReasonInput({
+  code,
+  onFinish,
+  back,
+}: {
+  code: string;
+  onFinish: (result: Reply) => void;
+  back?: () => void;
+}) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form
+      className={back ? "reason-form reason-inline" : undefined}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!text.trim() || busy) return;
+        setBusy(true);
+        setError("");
+        const result = await reasonRequest(code, text.trim());
+        setBusy(false);
+        if (result.ok || ["qrExpired", "qrUsed"].includes(result.error || "")) {
+          setText("");
+          onFinish(result);
+        } else setError(errors[result.error || ""] || errors.error);
+      }}
+    >
+      <label htmlFor="reason">
+        사유 <span>{text.length} / 150</span>
+      </label>
+      <textarea
+        id="reason"
+        autoFocus={!!back}
+        spellCheck={false}
+        maxLength={150}
+        rows={back ? 3 : 4}
+        autoComplete="off"
+        required
+        value={text}
+        disabled={busy}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="사유를 입력해 주세요"
+      />
+      {back && <p>개인정보는 제외하고 간단히 적어 주세요.</p>}
+      {error && <p role="alert">{error}</p>}
+      <button className="btn btn-primary" disabled={busy || !text.trim()}>
+        {busy ? "제출 중…" : back ? "사유 제출 후 서명하기" : "사유 제출"}
+      </button>
+      {back && (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          onClick={back}
+        >
+          <Icon name="arrow-left" size={18} />
+          휴대폰 QR로 작성
+        </button>
+      )}
+    </form>
   );
 }

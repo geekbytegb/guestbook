@@ -1096,7 +1096,47 @@
 .reason-gate strong {
   font-size: 21px;
 }
-.reason-gate svg {
+.reason-inline {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+}
+.reason-inline label {
+  font-weight: 600;
+}
+.reason-inline textarea {
+  margin: 0;
+  resize: none;
+  line-height: 1.45;
+  scroll-margin-block: 60px;
+}
+.reason-inline textarea:focus {
+  outline: 2px solid #aac9ff;
+}
+.reason-inline p {
+  font-size: 15px;
+}
+.reason-inline [role="alert"] {
+  color: #ffb8bc;
+}
+.reason-inline .btn {
+  width: 100%;
+  min-height: 50px;
+  padding-inline: 10px;
+  font-size: 17px;
+}
+.reason-inline .btn-primary:disabled {
+  opacity: 1;
+  background: #853044;
+  color: #eed2dd;
+}
+.reason-gate .reason-direct {
+  min-height: 46px;
+  padding-inline: 18px;
+  font-size: 16px;
+  color: #d5e0f4;
+}
+.reason-gate > svg {
   width: clamp(174px, 34vh, 256px);
   max-width: 100%;
   height: auto;
@@ -1111,6 +1151,12 @@
   margin-top: 8px;
 }
 @media (max-height: 630px) {
+  .reason-gate > svg {
+    width: clamp(162px, 30vh, 200px);
+  }
+  .reason-inline {
+    gap: 6px;
+  }
   .reason-gate {
     margin-top: 10px;
     gap: 5px;

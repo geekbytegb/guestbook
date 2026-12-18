@@ -60,7 +60,7 @@ export const errors: Record<string, string> = {
   qrExpired:
     "QR 코드가 만료되었거나 취소되었습니다. 키오스크에서 다시 선택해 주세요.",
   qrRequired:
-    "사유가 필요합니다. 항목을 다시 선택하고 QR 코드를 스캔해 주세요.",
+    "항목을 다시 선택하고 키오스크나 휴대폰에서 사유를 작성해 주세요.",
   qrUsed: "이미 제출한 사유입니다. 키오스크에서 서명을 확인해 주세요.",
   blank: "사유를 1~150자로 입력해 주세요.",
   hours: "시작과 종료 시각을 순서대로 설정해 주세요.",
@@ -122,7 +122,7 @@ export async function request(
   }
 }
 
-export async function phoneRequest(
+export async function reasonRequest(
   code: string,
   reason?: string,
 ): Promise<Reply> {
