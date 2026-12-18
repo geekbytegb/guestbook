@@ -106,3 +106,52 @@ test("식사별 신청과 배식, 두 기기의 중복 수령 차단 및 재전�
   }
   assert.equal(admin().events.length, 2);
 });
+test("시트 이미지, 관리자 삭제, 앞선 출입 상태 복원과 재전송 방지", () => {
+  const { sheet, sign, admin, kiosk, api } = setup();
+  const log = sheet.book.getSheetByName("서명 기록");
+  const first = sign("enter");
+  const later = sign("leave", first.people[0].last);
+  assert.ok(later.ok);
+  const [enter, leave] = admin().events;
+  assert.equal(log.images.length, 2);
+  assert.equal(log.images[0].blob.type, "image/png");
+  assert.equal(log.images[0].getAltTextTitle(), "GB:" + enter.key);
+  assert.equal(kiosk("delete", leave).error, "denied");
+  assert.equal(api("kiosk")("undo", { key: leave.key }).error, "undoExpired");
+  assert.equal(admin("delete", enter).error, "dependent");
+  assert.equal(admin("delete", { ...leave, id: "P02" }).error, "stale");
+  assert.equal(kiosk("undo", { key: leave.key }).people[0].status, "입장 중");
+  assert.equal(
+    sign("leave", first.people[0].last, { key: leave.key }).error,
+    "missing",
+  );
+  assert.equal(admin("signature", leave).error, "missing");
+  assert.equal(admin("signature", enter).png, png);
+  log.images = [];
+  sheet.script.refreshPreviews();
+  sheet.script.refreshPreviews();
+  assert.equal(log.images.length, 1);
+  assert.equal(admin("delete", enter).people[0].status, "미입장");
+  assert.equal(kiosk().people[0].status, "미입장");
+  assert.equal(log.getLastRow(), 1);
+  assert.equal(log.images.length, 0);
+  assert.equal(admin("delete", enter).error, "missing");
+});
+test("식사 취소 후 재수령, 다른 서명은 그대로 유지", () => {
+  const { sheet, sign, admin, kiosk } = setup();
+  for (const meal of ["lunch", "dinner"]) {
+    admin("configure", { meal, value: true, id: "P01" });
+    admin("configure", { meal, value: true });
+    assert.ok(sign(meal).ok);
+  }
+  const [lunch, dinner] = admin().events;
+  sheet.cache.clear();
+  assert.equal(kiosk("undo", { key: lunch.key }).error, "undoExpired");
+  const person = admin("delete", lunch).people[0];
+  assert.equal(person.received.lunch, 0);
+  assert.ok(person.applied.lunch);
+  assert.ok(person.received.dinner);
+  assert.ok(sign("lunch").ok);
+  assert.equal(admin("signature", dinner).png, png);
+  assert.equal(sheet.book.getSheetByName("서명 기록").images[0].row, 2);
+});

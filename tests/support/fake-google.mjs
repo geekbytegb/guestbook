@@ -6,6 +6,7 @@
 // - 시트 크기를 벗어난 범위를 고르면 오류가 난다.
 
 import { createHash, randomUUID } from "node:crypto";
+import { Buffer } from "node:buffer";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
@@ -88,6 +89,50 @@ class FakeRange {
 }
 
 export class FakeSheet {
+  images = [];
+  getImages() {
+    return [...this.images];
+  }
+  setRowHeight() {}
+  insertImage(blob, column, row) {
+    const image = {
+      blob,
+      column,
+      row,
+      setAltTextTitle(title) {
+        this.title = title;
+      },
+      getAltTextTitle() {
+        return this.title;
+      },
+      getInherentWidth() {
+        return 800;
+      },
+      getInherentHeight() {
+        return 220;
+      },
+      setWidth(w) {
+        this.width = w;
+      },
+      setHeight(h) {
+        this.height = h;
+      },
+      remove: () => {
+        this.images = this.images.filter((i) => i !== image);
+      },
+    };
+    this.images.push(image);
+    return image;
+  }
+  deleteRow(row) {
+    const cells = new Map();
+    for (const [key, value] of this.cells) {
+      const [r, c] = key.split(",").map(Number);
+      if (r !== row) cells.set((r > row ? r - 1 : r) + "," + c, value);
+    }
+    this.cells = cells;
+    for (const image of this.images) if (image.row > row) image.row--;
+  }
   cells = new Map();
   formats = new Map();
   maxRows = 1000;
@@ -329,6 +374,8 @@ export function loadScript(book = new FakeBook(), source = SCRIPT) {
       },
     },
     Utilities: {
+      base64Decode: (text) => Buffer.from(text, "base64"),
+      newBlob: (bytes, type, name) => ({ bytes, type, name }),
       DigestAlgorithm: { SHA_256: "SHA_256" },
       Charset: { UTF_8: "UTF_8" },
       // 실제 서비스처럼 -128..127 의 바이트 배열을 돌려준다.

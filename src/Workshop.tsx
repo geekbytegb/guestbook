@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import ConfirmDialog from "./components/ConfirmDialog.tsx";
 import Icon from "./components/Icon.tsx";
 import Snowfall from "./components/Snowfall.tsx";
 import SignaturePad, {
@@ -21,6 +22,7 @@ import {
   type Reply,
   type Role,
   type View,
+  type Signed,
 } from "./workshop.ts";
 
 const KEY = "gb-winter26-kiosk";
@@ -79,7 +81,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     key: string;
     last: number;
   }>();
-  const [done, setDone] = useState("");
+  const [done, setDone] = useState<{ label: string; key: string }>();
+  const [confirm, setConfirm] = useState(false);
+  const [record, setRecord] = useState<Signed>();
+  const [cancelled, setCancelled] = useState(false);
+  const [retry, setRetry] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("전체");
   const [history, setHistory] = useState(false);
@@ -94,7 +100,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     setSigning(undefined);
     setQuery("");
     setFilter("전체");
-    setDone("");
+    setDone(undefined);
+    setConfirm(false);
+    setRecord(undefined);
+    setCancelled(false);
+    setRetry(false);
     setMessage("");
     setImage("");
     setHistory(false);
@@ -118,10 +128,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   );
   useAppUpdate(!admin && !person && !busy && !query && !password);
   useEffect(() => {
-    if (!done) return;
-    const t = setTimeout(home, 3200);
+    if (!done || busy || confirm) return;
+    const t = setTimeout(home, cancelled ? 2200 : 8500);
     return () => clearTimeout(t);
-  }, [done, home]);
+  }, [done, home, busy, confirm, cancelled]);
 
   const accept = useCallback(
     (res: Reply) => {
@@ -175,8 +185,15 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     sending.current = false;
     if (id !== version.current) return;
     setBusy(false);
+    setConfirm(false);
     accept(res);
     if (!res.ok) {
+      if (op === "sign")
+        setRetry(res.error === "network" || res.error === "error");
+      if (res.error === "missing" && op === "delete") {
+        setRecord(undefined);
+        setImage("");
+      }
       if (
         ["received", "stale", "closed", "unregistered"].includes(
           res.error || "",
@@ -192,8 +209,21 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       setToken(res.token);
       setPassword("");
     }
+    if (op === "delete") {
+      setRecord(undefined);
+      setImage("");
+      setMessage("서명 이미지와 기록을 삭제했습니다.");
+    }
+    if (op === "undo") {
+      setCancelled(true);
+      setMessage("");
+    }
     if (op === "sign" && signing && current) {
-      setDone(current.name + " 님, " + actions[signing.action] + " 완료");
+      setDone({
+        key: signing.key,
+        label: current.name + " 님, " + actions[signing.action] + " 완료",
+      });
+      setRetry(false);
       playSound(["exit", "leave"].includes(signing.action) ? "out" : "in");
       setSigning(undefined);
     }
@@ -297,6 +327,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
   function select(action: Action) {
     if (!current) return;
     setMessage("");
+    setRetry(false);
     setSigning({ action, key: requestId(), last: current.last });
   }
   const header = (
@@ -311,7 +342,8 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
           관리 종료
         </button>
       ) : (
-        !current && (
+        !signing &&
+        !done && (
           <>
             <button className={ghost} onClick={changeMode}>
               <Icon name="shield" size={17} />
@@ -366,7 +398,41 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
     </div>
   );
   return (
-    <main className="ws-page">
+    <main className={admin ? "ws-page" : "ws-page kiosk-page"}>
+      {confirm && (
+        <ConfirmDialog
+          title={
+            admin ? "서명 기록을 삭제할까요?" : "방금 한 서명을 취소할까요?"
+          }
+          message={
+            (admin && record
+              ? people.find((p) => p.id === record.id)?.name +
+                " · " +
+                actions[record.action] +
+                " · " +
+                time(record.at)
+              : done?.label) +
+            " — 서명 이미지와 기록이 삭제되고 출입 또는 수령 상태가 다시 계산됩니다. 이 작업은 되돌릴 수 없습니다."
+          }
+          confirmLabel={admin ? "기록 삭제" : "서명 취소"}
+          cancelLabel="유지하기"
+          busy={busy}
+          onCancel={() => setConfirm(false)}
+          onConfirm={() =>
+            send(
+              admin ? "delete" : "undo",
+              admin && record
+                ? {
+                    id: record.id,
+                    at: record.at,
+                    action: record.action,
+                    key: record.key,
+                  }
+                : { key: done?.key },
+            )
+          }
+        />
+      )}
       {header}
       {offline && (
         <div className="ws-alert" role="status">
@@ -376,18 +442,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
           </button>
         </div>
       )}
-      {done ? (
-        <div className="ws-empty" role="status">
-          <div className="ws-check">
-            <Icon name="check" size={54} />
-          </div>
-          <h1>{done}</h1>
-          <p>잠시 후 첫 화면으로 돌아갑니다.</p>
-          <button className={light} onClick={home}>
-            다음 사람
-          </button>
-        </div>
-      ) : admin ? (
+      {admin ? (
         <section>
           <div className="ws-title">
             <h1>{history ? "서명 기록" : "식사 관리"}</h1>
@@ -405,10 +460,54 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
             </button>
           </div>
           {notice}
-          {image ? (
-            <div className="ws-empty">
+          {image && record ? (
+            <div className="ws-empty ws-review">
+              <h2>
+                {people.find((p) => p.id === record.id)?.name} ·{" "}
+                {actions[record.action]}
+              </h2>
+              <p>
+                {new Date(record.at + 32400000)
+                  .toISOString()
+                  .slice(0, 19)
+                  .replace("T", " ")}{" "}
+                (한국 시간)
+              </p>
               <img className="ws-image" src={image} alt="저장된 서명" />
-              <button className={light} onClick={() => setImage("")}>
+              <div className="ws-file-actions">
+                <a
+                  className={light}
+                  href={image}
+                  download={
+                    people.find((p) => p.id === record.id)?.name +
+                    "_" +
+                    actions[record.action] +
+                    "_" +
+                    record.at +
+                    ".png"
+                  }
+                >
+                  <Icon name="download" size={20} />
+                  PNG 저장
+                </a>
+                <button
+                  className="btn btn-danger"
+                  disabled={busy}
+                  onClick={() => setConfirm(true)}
+                >
+                  <Icon name="trash" size={20} />
+                  서명 취소·삭제
+                </button>
+              </div>
+              <button
+                className={ghost}
+                disabled={busy}
+                onClick={() => {
+                  setImage("");
+                  setRecord(undefined);
+                  setMessage("");
+                }}
+              >
                 기록으로 돌아가기
               </button>
             </div>
@@ -454,7 +553,10 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                           className="ws-event"
                           key={e.key}
                           disabled={busy}
-                          onClick={() => send("signature", { key: e.key })}
+                          onClick={() => {
+                            setRecord(e);
+                            void send("signature", { key: e.key });
+                          }}
                         >
                           <span>
                             {new Date(e.at + 32400000)
@@ -464,7 +566,11 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
                           </span>
                           <b>{people.find((p) => p.id === e.id)?.name}</b>
                           {actions[e.action]}
-                          <span>서명 보기</span>
+                          <span>
+                            {busy && record?.key === e.key
+                              ? "여는 중…"
+                              : "보기 · 삭제"}
+                          </span>
                         </button>
                       ))
                   ) : (
@@ -521,113 +627,185 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
             </>
           )}
         </section>
-      ) : current ? (
-        <section className="ws-person">
-          <button
-            className={ghost}
-            disabled={busy}
-            onClick={() => {
-              if (signing) {
-                setSigning(undefined);
-                setMessage("");
-              } else home();
-            }}
-          >
-            <Icon name="arrow-left" size={19} />
-            {signing ? "다시 선택" : "명단으로"}
-          </button>
-          <h1>
-            {current.name} 님{signing && " · " + actions[signing.action]}
-          </h1>
-          <p>
-            {current.roles.join(" · ")}
-            {current.org && " / " + current.org} &nbsp; · &nbsp;{" "}
-            {current.status} {current.last ? time(current.last) : ""}
-          </p>
-          {notice}
-          {signing ? (
-            <Sign
-              key={signing.key}
-              busy={busy}
-              label={actions[signing.action]}
-              submit={(png) =>
-                send("sign", { ...signing, id: current.id, png })
-              }
-            />
-          ) : (
-            <>
-              <h2>출입 기록</h2>
-              <div className="ws-pair">
-                {transitions[current.status].map((a) => (
+      ) : (
+        <div className="kiosk-layout">
+          <section className="directory" aria-label="참가자 명단">
+            <div className="directory-head">
+              <h1>내 이름 찾기</h1>
+              <span>{filtered.length}명</span>
+              <div className="meal-live">
+                {meals.map(
+                  (m) => view.open[m] && <b key={m}>{mealLabel[m]} 배식 중</b>,
+                )}
+              </div>
+            </div>
+            <fieldset
+              disabled={!!signing || !!done || busy}
+              className="directory-body"
+            >
+              {toolbar}
+              <div className="name-list" key={filter + "-" + query}>
+                {filtered.map((p) => (
                   <button
-                    key={a}
-                    className={a === "exit" ? ghost : red}
-                    onClick={() => select(a)}
+                    key={p.id}
+                    aria-pressed={p.id === person}
+                    onClick={() => {
+                      setPerson(p.id);
+                      setMessage("");
+                      void refresh();
+                    }}
                   >
-                    <Icon
-                      name={a === "enter" || a === "back" ? "login" : "logout"}
-                    />
-                    {actions[a]}
+                    <span className="name-line">
+                      <strong>{p.name}</strong>
+                      <span className="role">{p.roles.join("·")}</span>
+                    </span>
+                    <span className="status-line" data-state={p.status}>
+                      {p.status}
+                      {p.last > 0 && " · " + time(p.last)}
+                      <Icon name="next" size={18} />
+                    </span>
                   </button>
                 ))}
+                {empty}
               </div>
-              <h2>식사 수령</h2>
-              <div className="ws-pair">
-                {meals.map((m) => (
-                  <MealButton
-                    key={m}
-                    meal={m}
-                    person={current}
-                    open={view.open[m]}
-                    click={(reason) =>
-                      reason ? setMessage(errors[reason]) : select(m)
+            </fieldset>
+          </section>
+          <aside
+            className={"station" + (current ? " active" : "")}
+            aria-label="서명 안내"
+          >
+            {!current ? (
+              <Welcome people={people} />
+            ) : done ? (
+              <div className="ws-empty result" role="status">
+                <div className="ws-check">
+                  <Icon name={cancelled ? "undo" : "check"} size={48} />
+                </div>
+                <h2>{cancelled ? "서명을 취소했습니다" : done.label}</h2>
+                {notice}
+                <p>잠시 후 다음 분을 위해 초기화됩니다.</p>
+                <button className={light} disabled={busy} onClick={home}>
+                  다음 사람 <Icon name="next" size={20} />
+                </button>
+                {!cancelled && (
+                  <button
+                    className={ghost}
+                    onClick={() => setConfirm(true)}
+                    disabled={busy}
+                  >
+                    <Icon name="undo" size={19} />
+                    방금 서명 취소
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="station-content" key={current.id}>
+                <div className="person-head">
+                  <span>{current.roles.join(" · ")}</span>
+                  <button
+                    className="ws-simple"
+                    disabled={busy}
+                    onClick={() => {
+                      if (signing) {
+                        setSigning(undefined);
+                        setMessage("");
+                        setRetry(false);
+                      } else {
+                        setPerson("");
+                        setMessage("");
+                      }
+                    }}
+                  >
+                    <Icon name={signing ? "arrow-left" : "x"} size={18} />
+                    {signing ? "다시 선택" : "닫기"}
+                  </button>
+                </div>
+                <h2>
+                  {current.name} 님{signing && " · " + actions[signing.action]}
+                </h2>
+                <p>
+                  {current.org && current.org + "  ·  "}
+                  {current.status} {current.last ? time(current.last) : ""}
+                </p>
+                {notice}
+                {signing ? (
+                  <Sign
+                    key={signing.key}
+                    busy={busy}
+                    label={retry ? "다시 시도" : actions[signing.action]}
+                    submit={(png) =>
+                      send("sign", { ...signing, id: current.id, png })
                     }
                   />
-                ))}
+                ) : (
+                  <>
+                    <h3>출입 기록</h3>
+                    <div className="ws-pair">
+                      {transitions[current.status].map((a) => (
+                        <button
+                          key={a}
+                          className={a === "exit" ? ghost : red}
+                          onClick={() => select(a)}
+                        >
+                          <Icon
+                            name={
+                              a === "enter" || a === "back" ? "login" : "logout"
+                            }
+                          />
+                          {actions[a]}
+                        </button>
+                      ))}
+                    </div>
+                    <h3>식사 수령</h3>
+                    <div className="ws-pair">
+                      {meals.map((m) => (
+                        <MealButton
+                          key={m}
+                          meal={m}
+                          person={current}
+                          open={view.open[m]}
+                          click={(reason) =>
+                            reason ? setMessage(errors[reason]) : select(m)
+                          }
+                        />
+                      ))}
+                    </div>
+                    <p className="station-tip">
+                      <Icon name="pen" size={18} />
+                      항목을 고른 뒤 서명해 주세요.
+                    </p>
+                  </>
+                )}
               </div>
-            </>
-          )}
-        </section>
-      ) : (
-        <section>
-          <div className="ws-title">
-            <h1>본인 이름을 선택해 주세요</h1>
-            <p>
-              입장 중{" "}
-              <b>{people.filter((p) => p.status === "입장 중").length}</b> ·
-              외출 중{" "}
-              <b>{people.filter((p) => p.status === "외출 중").length}</b>
-            </p>
-          </div>
-          {notice}
-          {toolbar}
-          <div className="ws-caption">
-            <span>참가자 {filtered.length}명</span>
-            {meals.map(
-              (m) => view.open[m] && <b key={m}>{mealLabel[m]} 배식 중</b>,
             )}
-          </div>
-          <div className="ws-grid">
-            {filtered.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => {
-                  setPerson(p.id);
-                  setMessage("");
-                  window.scrollTo(0, 0);
-                  void refresh();
-                }}
-              >
-                <strong>{p.name}</strong>
-                <span data-state={p.status}>{p.status}</span>
-                <small>{p.roles.join(" · ")}</small>
-              </button>
-            ))}
-          </div>
-          {empty}
-        </section>
+          </aside>
+        </div>
       )}
     </main>
+  );
+}
+
+function Welcome({ people }: { people: Person[] }) {
+  return (
+    <div className="welcome">
+      <div className="welcome-copy">
+        <span className="ws-kicker">WINTER WORKSHOP 2026</span>
+        <h2>겨울 워크숍 출석부</h2>
+        <p>본인 이름을 선택해 주세요.</p>
+      </div>
+      <img src="./geekie.png" alt="겨울 워크숍 팻말을 든 긱이" />
+      <div className="winter-ground" aria-hidden="true" />
+      <div className="stats">
+        {(["입장 중", "외출 중", "퇴장", "미입장"] as const).map((status) => (
+          <div key={status}>
+            <span data-state={status} className="status-line">
+              {status}
+            </span>
+            <b>{people.filter((p) => p.status === status).length}</b>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -692,7 +870,11 @@ function Sign({
         }}
       >
         <Icon name="check" />
-        {busy ? "시트에 저장 중…" : label + " 서명 완료"}
+        {busy
+          ? "시트에 저장 중…"
+          : label === "다시 시도"
+            ? label
+            : label + " 서명 완료"}
       </button>
     </div>
   );

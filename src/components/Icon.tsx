@@ -1,4 +1,5 @@
 const PATHS = {
+  next: "M9 5l7 7-7 7",
   "arrow-left": "M19 12H5M12 19l-7-7 7-7",
   check: "M20 6 9 17l-5-5",
   pen: "M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z",

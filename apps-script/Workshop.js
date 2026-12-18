@@ -187,7 +187,7 @@ function handle(req) {
     if (!props().getProperty("WORKSHOP_READY")) return fail("setup");
     const auth = authorize(req, admin);
     if (!auth.ok || req.op === "logout") return auth;
-    if (!admin && !["login", "read", "sign"].includes(req.op))
+    if (!admin && !["login", "read", "sign", "undo"].includes(req.op))
       return fail("denied");
     const cache = CacheService.getScriptCache(),
       key = "kiosk-v2";
@@ -198,15 +198,22 @@ function handle(req) {
     const data = readBook();
     if (req.op === "signature") {
       const event = data.events.find((e) => e.key === req.key);
-      if (!event) return fail("invalid");
-      const png = data.log
-        .getRange(event.row, 10, 1, PARTS)
-        .getValues()[0]
-        .join("");
-      return { ok: true, png };
+      if (!event) return fail("missing");
+      return { ok: true, png: original(data.log, event.row) };
     }
-    if (!["read", "login", "configure", "sign"].includes(req.op))
+    if (
+      !["read", "login", "configure", "sign", "undo", "delete"].includes(req.op)
+    )
       return fail("invalid");
+    if (req.op === "delete" || req.op === "undo") {
+      cache.remove(key);
+      const error = removeSignature(data, req, admin);
+      if (error) return { ...fail(error), ...snapshot(data, admin) };
+      const updated = readBook();
+      summary(updated);
+      SpreadsheetApp.flush();
+      return { ok: true, ...snapshot(updated, admin) };
+    }
     if (req.op === "configure" || req.op === "sign") {
       cache.remove(key);
       const error = req.op === "sign" ? sign(data, req) : configure(data, req);
@@ -321,6 +328,7 @@ function sign({ log, people, events, open }, req) {
   const p = people.find((person) => person.id === id);
   if (!p || typeof key !== "string" || !/^[a-f0-9]{32}$/.test(key))
     return "invalid";
+  if (CacheService.getScriptCache().get("removed:" + key)) return "missing";
   const prior = events.find((e) => e.key === key);
   if (prior)
     return prior.id === id && prior.action === action ? null : "invalid";
@@ -356,7 +364,93 @@ function sign({ log, people, events, open }, req) {
   // 한 행에 동작과 서명을 함께 쓰고 성공한 뒤에만 수령 상태를 알린다.
   log.getRange(row, 1, 1, values.length).setValues([values]);
   SpreadsheetApp.flush();
+  CacheService.getScriptCache().put("undo:" + key, digest(req.token), 60);
+  preview(log, row, key, png);
   const event = { id, key, action, at, row };
   events.push(event);
   apply(p, event);
+}
+
+function original(log, row) {
+  return log.getRange(row, 10, 1, PARTS).getValues()[0].join("");
+}
+
+// 원본을 보존한 후 시트 안에 미리보기를 넣는다. 외부 이미지 주소나 공유 링크는 사용하지 않는다.
+function preview(log, row, key, png) {
+  let image;
+  try {
+    const bytes = Utilities.base64Decode(png.split(",")[1]);
+    const blob = Utilities.newBlob(bytes, "image/png", "signature.png");
+    log.setColumnWidth(5, 182);
+    log.setRowHeight(row, 80);
+    image = log.insertImage(blob, 5, row, 6, 6);
+    image.setAltTextTitle("GB:" + key);
+    const w = image.getInherentWidth(),
+      h = image.getInherentHeight();
+    const scale = Math.min(170 / w, 68 / h);
+    image.setWidth(Math.max(1, Math.round(w * scale)));
+    image.setHeight(Math.max(1, Math.round(h * scale)));
+    log.getRange(row, 5).clearContent();
+    SpreadsheetApp.flush();
+  } catch {
+    if (image) image.remove();
+    log.getRange(row, 5).setValues([["PNG 저장됨"]]);
+  }
+}
+
+// 기존 버전에서 저장한 서명도 최초 배포 후 시트에서 볼 수 있도록 변환한다.
+function refreshPreviews() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(15000);
+  try {
+    const { log, events } = readBook();
+    const existing = new Set(
+      log.getImages().map((img) => img.getAltTextTitle()),
+    );
+    for (const event of events) {
+      if (!existing.has("GB:" + event.key))
+        preview(log, event.row, event.key, original(log, event.row));
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function removeSignature({ log, events }, req, admin) {
+  const cache = CacheService.getScriptCache();
+  const event = events.find((e) => e.key === req.key);
+  if (!event) return "missing";
+  if (
+    !admin &&
+    (Date.now() - event.at > 60000 ||
+      cache.get("undo:" + event.key) !== digest(req.token))
+  )
+    return "undoExpired";
+  if (
+    admin &&
+    (req.id !== event.id || req.at !== event.at || req.action !== event.action)
+  )
+    return "stale";
+  if (!MEALS.includes(event.action)) {
+    let status = "미입장";
+    for (const other of events) {
+      if (
+        other.id !== event.id ||
+        other === event ||
+        MEALS.includes(other.action)
+      )
+        continue;
+      if (!ALLOW[status].includes(other.action)) return "dependent";
+      status = NEXT[other.action];
+    }
+  }
+  // 행 번호는 요청에서 받지 않고 잠금 안에서 조회한 키로 결정한다.
+  for (const image of log.getImages()) {
+    if (image.getAltTextTitle() === "GB:" + event.key) image.remove();
+  }
+  log.deleteRow(event.row);
+  SpreadsheetApp.flush();
+  cache.remove("undo:" + event.key);
+  cache.put("removed:" + event.key, "1", 21600);
 }

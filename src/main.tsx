@@ -6,6 +6,7 @@ import App from "./Workshop.tsx";
 import "./styles/base.css";
 import "./styles/components.css";
 import "./styles/workshop.css";
+import "./styles/kiosk.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
