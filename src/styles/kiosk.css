@@ -130,7 +130,7 @@
   border-radius: 16px;
   text-align: left;
   border: 1px solid #ffffff17;
-  background: linear-gradient(120deg, #1f2c46, #182237);
+  background: #1c2740;
   padding: 12px clamp(11px, 1.15vw, 19px);
   transition:
     border-color 0.15s,
@@ -146,8 +146,8 @@
   opacity: 1;
 }
 .name-list button[data-state="입장 중"] {
-  background: #18e572;
-  border-color: #18e572;
+  background: #16c965;
+  border-color: #16c965;
   --card-detail: #07361c;
 }
 .name-list button[data-state="외출 중"] {
@@ -230,7 +230,7 @@
   flex-direction: column;
   position: relative;
   isolation: isolate;
-  background: linear-gradient(145deg, #253c76, #141f3b);
+  background: #1d2e58;
   border-radius: 28px;
   overflow: hidden;
   box-shadow:
@@ -238,7 +238,7 @@
     inset 0 0 0 1px #ffffff1f;
 }
 .station.active {
-  background: linear-gradient(155deg, #1c2b49, #121c31);
+  background: #17243d;
   justify-content: flex-start;
   overflow: auto;
 }
@@ -250,12 +250,7 @@
   text-align: center;
   align-items: center;
   justify-content: space-between;
-  background: radial-gradient(
-    ellipse at 48% 70%,
-    #748cfb,
-    #415ad3 54%,
-    #293b98 100%
-  );
+  background: #354fbd;
   padding: clamp(32px, 6vh, 80px) 5% 5%;
   gap: clamp(18px, 4vh, 45px);
 }
@@ -316,7 +311,7 @@
   inset: 13% 0 0;
   transform: rotate(-15deg);
   border-radius: 60% 40% 0 0;
-  background: linear-gradient(160deg, #f8fcff 20%, #b1caff 90%);
+  background: #e0ecff;
 }
 .stats {
   display: grid;

@@ -1,7 +1,6 @@
 .ws {
   min-height: calc(var(--vh) * 100);
-  background:
-    radial-gradient(ellipse at 50% -30%, #212d48, transparent 68%), #0c101b;
+  background: #101727;
   letter-spacing: -0.035em;
   word-break: keep-all;
   --muted: #adb9cf;
@@ -36,7 +35,6 @@
   min-height: calc(100 * var(--vh));
   overflow: hidden;
   padding: 32px 20px;
-  background: radial-gradient(ellipse at 23% 55%, #25345366, transparent 60%);
 }
 .ws-lock {
   max-width: 925px;
