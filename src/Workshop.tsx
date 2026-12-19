@@ -90,12 +90,12 @@ function FullscreenButton() {
       <button
         type="button"
         aria-label={label}
-        title={label}
+        title={active ? undefined : label}
         className={ghost}
         onClick={() => void toggle()}
       >
         <Icon name={active ? "minimize" : "maximize"} size={18} />
-        <span className="ws-fullscreen-label">{label}</span>
+        {!active && <span className="ws-fullscreen-label">전체화면</span>}
       </button>
       {unavailable && (
         <p role="status">
