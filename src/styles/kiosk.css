@@ -1445,3 +1445,22 @@
     font-size: 13px;
   }
 }
+
+.kiosk-page .name-list {
+  grid-auto-rows: minmax(clamp(88px, 9vw, 108px), max-content);
+}
+.kiosk-page .name-list button {
+  gap: 6px;
+  padding-block: 10px;
+}
+.kiosk-page .name-line {
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.kiosk-page .name-line strong {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+}
