@@ -63,6 +63,50 @@ function Clock() {
   return <time>{time(now)}</time>;
 }
 
+function FullscreenButton() {
+  const [active, setActive] = useState(() => !!document.fullscreenElement);
+  const [unavailable, setUnavailable] = useState(false);
+  useEffect(() => {
+    const sync = () => {
+      setActive(!!document.fullscreenElement);
+      setUnavailable(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  async function toggle() {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch {
+      setUnavailable(true);
+    }
+  }
+
+  const label = active ? "전체화면 종료" : "전체화면";
+  return (
+    <div className="ws-fullscreen">
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        className={ghost}
+        onClick={() => void toggle()}
+      >
+        <Icon name={active ? "minimize" : "maximize"} size={18} />
+        <span className="ws-fullscreen-label">{label}</span>
+      </button>
+      {unavailable && (
+        <p role="status">
+          이 브라우저에서는 전체화면을 열 수 없습니다. 태블릿에서는 홈 화면에
+          추가해 앱처럼 열 수 있습니다.
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function Workshop() {
   const [admin, setAdmin] = useState(false);
   useWakeLock();
@@ -367,9 +411,12 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
         <div className="ws-lock">
           <img src="./logo.png" alt="Geek Byte Winter ’26" />
           <div className="ws-login">
-            <p className="ws-kicker">
-              GEEK BYTE &nbsp; / &nbsp; WINTER WORKSHOP
-            </p>
+            <div className="ws-login-top">
+              <p className="ws-kicker">
+                GEEK BYTE &nbsp; / &nbsp; WINTER WORKSHOP
+              </p>
+              <FullscreenButton />
+            </div>
             <h1>
               {locking
                 ? "키오스크 잠금"
@@ -483,6 +530,7 @@ function Session({ role, switchMode }: { role: Role; switchMode: () => void }) {
       <span>{admin ? "관리자" : "겨울 워크숍"}</span>
       {view.testing && <b className="ws-testing">테스트</b>}
       <Clock />
+      <FullscreenButton />
       {admin ? (
         <button className={ghost} disabled={busy} onClick={exit}>
           <Icon name="lock" size={17} />
